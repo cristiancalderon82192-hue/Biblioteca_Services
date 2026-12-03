@@ -254,8 +254,14 @@ const GestionUsuarios = () => {
                                             </span>
                                         </td>
                                         <td className="py-4 px-6">
-                                            <span className={`px-2 py-0.5 text-xs font-bold rounded-lg ${u.prestamos_activos > 0 ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500'}`}>
-                                                {u.prestamos_activos || 0} activos
+                                            <span className={`px-2 py-0.5 text-xs font-bold rounded-lg ${
+                                                (u.prestamos_activos || 0) >= 3
+                                                    ? 'bg-rose-100 text-rose-700 border border-rose-200'
+                                                    : (u.prestamos_activos || 0) > 0
+                                                    ? 'bg-indigo-100 text-indigo-700'
+                                                    : 'bg-slate-100 text-slate-500'
+                                            }`}>
+                                                {u.prestamos_activos || 0} / 3 {(u.prestamos_activos || 0) >= 3 ? '(Límite)' : 'activos'}
                                             </span>
                                         </td>
                                         <td className="py-4 px-6 text-right">

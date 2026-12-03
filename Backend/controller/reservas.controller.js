@@ -1,4 +1,5 @@
 const pool = require('../db');
+const { MAX_PRESTAMOS_SIMULTANEOS } = require('../utils/reglasPrestamos');
 
 const obtenerReservas = async (req, res) => {
     try {
@@ -79,6 +80,17 @@ const crearReserva = async (req, res) => {
         if (usuario.estado !== 'Activo') {
             return res.status(400).json({
                 error: `El lector ${usuario.nombre} ${usuario.apellido} se encuentra en estado "${usuario.estado}" y no puede generar reservas.`
+            });
+        }
+
+        // 2b. Verificar que no tenga ya 3 libros en préstamo activo
+        const [activos] = await pool.query(
+            "SELECT COUNT(*) AS total FROM prestamos WHERE id_usuario = ? AND estado IN ('Activo', 'Vencido')",
+            [usuario.id_usuario]
+        );
+        if ((Number(activos[0].total) || 0) >= MAX_PRESTAMOS_SIMULTANEOS) {
+            return res.status(400).json({
+                error: `El lector ya tiene ${MAX_PRESTAMOS_SIMULTANEOS} libros en préstamo activo y no puede pedir más hasta devolver alguno.`
             });
         }
 

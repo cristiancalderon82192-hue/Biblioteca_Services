@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import api from '../api/config';
 import ComprobanteModal from './ComprobanteModal';
 
+const MAX_LIBROS_POR_USUARIO = 3;
+
 const GestionPrestamos = ({ libroPreseleccionado, onLimpiarLibroPreseleccionado }) => {
     const [prestamos, setPrestamos] = useState([]);
     const [libros, setLibros] = useState([]);
@@ -107,6 +109,11 @@ const GestionPrestamos = ({ libroPreseleccionado, onLimpiarLibroPreseleccionado 
     };
 
     const seleccionarUsuario = (usuario) => {
+        const prestamosActivos = Number(usuario.prestamos_activos || 0);
+        if (prestamosActivos >= MAX_LIBROS_POR_USUARIO) {
+            notificar('error', `${usuario.nombre} ${usuario.apellido} ya tiene ${MAX_LIBROS_POR_USUARIO} libros en préstamo activo (máximo permitido). Debe devolver uno antes de pedir otro.`);
+            return;
+        }
         setUsuarioSeleccionado(usuario);
         setNuevoPrestamo(prev => ({ ...prev, id_usuario: usuario.id_usuario }));
         setBusquedaUsuarioModal('');
@@ -596,7 +603,12 @@ const GestionPrestamos = ({ libroPreseleccionado, onLimpiarLibroPreseleccionado 
                                                     {usuarioSeleccionado.nombre} {usuarioSeleccionado.apellido}
                                                 </p>
                                                 <p className="text-xs text-slate-600 font-mono">Cédula/Doc: {usuarioSeleccionado.documento_identidad}</p>
-                                                <p className="text-[11px] text-slate-500">{usuarioSeleccionado.email} • {usuarioSeleccionado.tipo_usuario}</p>
+                                                <p className="text-[11px] text-slate-500">
+                                                    {usuarioSeleccionado.email} • {usuarioSeleccionado.tipo_usuario} •{' '}
+                                                    <span className={`font-bold ${Number(usuarioSeleccionado.prestamos_activos || 0) >= MAX_LIBROS_POR_USUARIO ? 'text-rose-600' : 'text-indigo-600'}`}>
+                                                        {usuarioSeleccionado.prestamos_activos || 0}/{MAX_LIBROS_POR_USUARIO} libros activos
+                                                    </span>
+                                                </p>
                                             </div>
                                         </div>
 
@@ -636,26 +648,47 @@ const GestionPrestamos = ({ libroPreseleccionado, onLimpiarLibroPreseleccionado 
                                                         No se encontraron usuarios activos con "{busquedaUsuarioModal}".
                                                     </div>
                                                 ) : (
-                                                    usuariosFiltradosModal.map(u => (
-                                                        <div
-                                                            key={u.id_usuario}
-                                                            onClick={() => seleccionarUsuario(u)}
-                                                            className="p-3 hover:bg-blue-50/70 cursor-pointer transition-colors flex items-center justify-between gap-3 text-xs"
-                                                        >
-                                                            <div className="flex items-center gap-2.5 overflow-hidden">
-                                                                <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center flex-shrink-0 border border-slate-200">
-                                                                    {u.nombre.charAt(0)}{u.apellido.charAt(0)}
+                                                    usuariosFiltradosModal.map(u => {
+                                                        const activos = Number(u.prestamos_activos || 0);
+                                                        const alcanzoLimite = activos >= MAX_LIBROS_POR_USUARIO;
+                                                        return (
+                                                            <div
+                                                                key={u.id_usuario}
+                                                                onClick={() => seleccionarUsuario(u)}
+                                                                className={`p-3 transition-colors flex items-center justify-between gap-3 text-xs ${
+                                                                    alcanzoLimite
+                                                                        ? 'bg-rose-50/60 opacity-75 cursor-not-allowed'
+                                                                        : 'hover:bg-blue-50/70 cursor-pointer'
+                                                                }`}
+                                                            >
+                                                                <div className="flex items-center gap-2.5 overflow-hidden">
+                                                                    <div className={`w-7 h-7 rounded-full font-bold text-xs flex items-center justify-center flex-shrink-0 border ${
+                                                                        alcanzoLimite
+                                                                            ? 'bg-rose-100 text-rose-700 border-rose-200'
+                                                                            : 'bg-slate-100 text-slate-700 border-slate-200'
+                                                                    }`}>
+                                                                        {u.nombre.charAt(0)}{u.apellido.charAt(0)}
+                                                                    </div>
+                                                                    <div className="overflow-hidden">
+                                                                        <p className="font-semibold text-slate-800 truncate">{u.nombre} {u.apellido}</p>
+                                                                        <p className="text-slate-500 font-mono text-[11px]">Cédula: {u.documento_identidad}</p>
+                                                                    </div>
                                                                 </div>
-                                                                <div className="overflow-hidden">
-                                                                    <p className="font-semibold text-slate-800 truncate">{u.nombre} {u.apellido}</p>
-                                                                    <p className="text-slate-500 font-mono text-[11px]">Cédula: {u.documento_identidad}</p>
+                                                                <div className="flex items-center gap-1.5 flex-shrink-0">
+                                                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${
+                                                                        alcanzoLimite
+                                                                            ? 'bg-rose-100 text-rose-700 border-rose-200'
+                                                                            : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                                                    }`}>
+                                                                        {alcanzoLimite ? `${activos}/${MAX_LIBROS_POR_USUARIO} · Límite` : `${activos}/${MAX_LIBROS_POR_USUARIO} libros`}
+                                                                    </span>
+                                                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap">
+                                                                        {u.tipo_usuario}
+                                                                    </span>
                                                                 </div>
                                                             </div>
-                                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap">
-                                                                {u.tipo_usuario}
-                                                            </span>
-                                                        </div>
-                                                    ))
+                                                        );
+                                                    })
                                                 )}
                                             </div>
                                         )}
@@ -724,7 +757,7 @@ const GestionPrestamos = ({ libroPreseleccionado, onLimpiarLibroPreseleccionado 
                                 </button>
                                 <button
                                     type="submit"
-                                    disabled={!nuevoPrestamo.id_libro || !nuevoPrestamo.id_usuario}
+                                    disabled={!nuevoPrestamo.id_libro || !nuevoPrestamo.id_usuario || (usuarioSeleccionado && Number(usuarioSeleccionado.prestamos_activos || 0) >= MAX_LIBROS_POR_USUARIO)}
                                     className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-md shadow-indigo-600/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     Confirmar Préstamo

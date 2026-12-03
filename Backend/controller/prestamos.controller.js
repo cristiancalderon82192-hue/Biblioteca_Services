@@ -2,6 +2,7 @@ const pool = require('../db');
 const { construirReporteVencidos } = require('../utils/reporteVencidos');
 const {
     MAX_PRESTAMOS_SIMULTANEOS,
+    validarAutorizacionPrestamo,
     calcularRenovacionPrestamo
 } = require('../utils/reglasPrestamos');
 
@@ -20,15 +21,11 @@ const crearPrestamo = async (req, res) => {
     try {
         await connection.beginTransaction();
 
-        // 1. Validar estado del usuario
-        const [usuarios] = await connection.query('SELECT id_usuario, estado, nombre, apellido FROM usuarios WHERE id_usuario = ?', [id_usuario]);
+        // 1. Validar estado del usuario (con bloqueo FOR UPDATE para evitar condiciones de carrera sobre el tope de 3 libros)
+        const [usuarios] = await connection.query('SELECT id_usuario, estado, nombre, apellido FROM usuarios WHERE id_usuario = ? FOR UPDATE', [id_usuario]);
         if (usuarios.length === 0) {
             await connection.rollback();
             return res.status(404).json({ error: 'El usuario seleccionado no existe.' });
-        }
-        if (usuarios[0].estado !== 'Activo') {
-            await connection.rollback();
-            return res.status(400).json({ error: `El usuario ${usuarios[0].nombre} ${usuarios[0].apellido} se encuentra en estado "${usuarios[0].estado}" y no puede solicitar préstamos.` });
         }
 
         // 2. Validar que el usuario no tenga multas pendientes
@@ -39,22 +36,11 @@ const crearPrestamo = async (req, res) => {
             WHERE p.id_usuario = ? AND m.estado = 'Pendiente'
         `, [id_usuario]);
 
-        if (multasPendientes.length > 0) {
-            await connection.rollback();
-            return res.status(400).json({ error: 'El usuario tiene multas pendientes de pago. Debe saldarlas antes de solicitar nuevos préstamos.' });
-        }
-
-        // 2b. Validar límite máximo de préstamos simultáneos por lector
+        // 2b. Contar préstamos simultáneos activos/vencidos del lector
         const [activosUsuario] = await connection.query(
             "SELECT COUNT(*) AS total FROM prestamos WHERE id_usuario = ? AND estado IN ('Activo', 'Vencido')",
             [id_usuario]
         );
-        if (activosUsuario[0].total >= MAX_PRESTAMOS_SIMULTANEOS) {
-            await connection.rollback();
-            return res.status(400).json({
-                error: `El usuario ya alcanzó el límite máximo de ${MAX_PRESTAMOS_SIMULTANEOS} préstamos simultáneos activos.`
-            });
-        }
 
         // 3. Validar disponibilidad del libro (Requerimiento 2)
         const [libros] = await connection.query('SELECT id_libro, titulo, copias_disponibles FROM libros WHERE id_libro = ? FOR UPDATE', [id_libro]);
@@ -62,8 +48,28 @@ const crearPrestamo = async (req, res) => {
             await connection.rollback();
             return res.status(404).json({ error: 'El libro seleccionado no existe.' });
         }
-        if (libros[0].copias_disponibles <= 0) {
+
+        const autorizacion = validarAutorizacionPrestamo({
+            estadoUsuario: usuarios[0].estado,
+            tieneMultasPendientes: multasPendientes.length > 0,
+            copiasDisponibles: libros[0].copias_disponibles,
+            prestamosActivosUsuario: Number(activosUsuario[0].total) || 0,
+            maxPrestamosSimultaneos: MAX_PRESTAMOS_SIMULTANEOS
+        });
+
+        if (!autorizacion.autorizado) {
             await connection.rollback();
+            if (usuarios[0].estado !== 'Activo') {
+                return res.status(400).json({ error: `El usuario ${usuarios[0].nombre} ${usuarios[0].apellido} se encuentra en estado "${usuarios[0].estado}" y no puede solicitar préstamos.` });
+            }
+            if (multasPendientes.length > 0) {
+                return res.status(400).json({ error: 'El usuario tiene multas pendientes de pago. Debe saldarlas antes de solicitar nuevos préstamos.' });
+            }
+            if ((Number(activosUsuario[0].total) || 0) >= MAX_PRESTAMOS_SIMULTANEOS) {
+                return res.status(400).json({
+                    error: `La persona ya tiene ${MAX_PRESTAMOS_SIMULTANEOS} libros en préstamo activo (límite máximo permitido). Debe devolver uno antes de pedir otro.`
+                });
+            }
             return res.status(400).json({ error: `El libro "${libros[0].titulo}" no tiene copias disponibles actualmente.` });
         }
 
