@@ -3,6 +3,7 @@ const router = express.Router();
 const {
     crearPrestamo,
     registrarDevolucion,
+    renovarPrestamo,
     obtenerPrestamosActivos,
     obtenerPrestamosVencidos,
     obtenerReporteVencidos,
@@ -11,9 +12,10 @@ const {
     obtenerMetricasDashboard
 } = require('../controller/prestamos.controller');
 
-// Requerimiento 3: Registrar préstamo y devoluciones
+// Requerimiento 3: Registrar préstamo, renovaciones y devoluciones
 router.post('/', crearPrestamo);
 router.put('/:id/devolucion', registrarDevolucion);
+router.put('/:id/renovar', renovarPrestamo);
 
 // Requerimiento 3: Préstamos activos
 router.get('/activos', obtenerPrestamosActivos);

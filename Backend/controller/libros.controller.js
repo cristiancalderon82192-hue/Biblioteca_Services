@@ -2,19 +2,21 @@ const pool = require('../db');
 
 const registrarLibro = async (req, res) => {
     const { 
-        isbn, titulo, subtitulo, anio_publicacion, edicion, 
+        isbn, titulo, subtitulo, autor, categoria, anio_publicacion, edicion, 
         editorial, idioma, descripcion, numero_paginas, ubicacion, portada,
         copias_totales
     } = req.body;
 
     const totalCopias = parseInt(copias_totales, 10) || 1;
     const disponibles = totalCopias;
+    const autorLimpio = autor ? String(autor).trim() : null;
+    const categoriaLimpia = categoria && String(categoria).trim() ? String(categoria).trim() : 'General';
 
     try {
         const [result] = await pool.query(
-            `INSERT INTO libros (isbn, titulo, subtitulo, anio_publicacion, edicion, editorial, idioma, descripcion, numero_paginas, ubicacion, portada, copias_totales, copias_disponibles) 
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [isbn, titulo, subtitulo, anio_publicacion, edicion, editorial, idioma, descripcion, numero_paginas, ubicacion, portada, totalCopias, disponibles]
+            `INSERT INTO libros (isbn, titulo, subtitulo, autor, categoria, anio_publicacion, edicion, editorial, idioma, descripcion, numero_paginas, ubicacion, portada, copias_totales, copias_disponibles) 
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [isbn, titulo, subtitulo, autorLimpio, categoriaLimpia, anio_publicacion, edicion, editorial, idioma, descripcion, numero_paginas, ubicacion, portada, totalCopias, disponibles]
         );
         res.status(201).json({ mensaje: 'Libro registrado exitosamente', id: result.insertId });
     } catch (error) {
@@ -28,7 +30,7 @@ const registrarLibro = async (req, res) => {
 
 const obtenerLibros = async (req, res) => {
     try {
-        const { disponibilidad, busqueda } = req.query;
+        const { disponibilidad, busqueda, categoria } = req.query;
         let query = 'SELECT * FROM libros WHERE 1=1';
         const params = [];
 
@@ -38,10 +40,15 @@ const obtenerLibros = async (req, res) => {
             query += ' AND copias_disponibles = 0';
         }
 
+        if (categoria && categoria !== 'Todas') {
+            query += ' AND categoria = ?';
+            params.push(categoria);
+        }
+
         if (busqueda) {
-            query += ' AND (titulo LIKE ? OR isbn LIKE ? OR editorial LIKE ?)';
+            query += ' AND (titulo LIKE ? OR isbn LIKE ? OR editorial LIKE ? OR autor LIKE ? OR categoria LIKE ?)';
             const term = `%${busqueda}%`;
-            params.push(term, term, term);
+            params.push(term, term, term, term, term);
         }
 
         query += ' ORDER BY id_libro DESC';
@@ -57,7 +64,7 @@ const obtenerLibros = async (req, res) => {
 const actualizarLibro = async (req, res) => {
     const { id } = req.params;
     const { 
-        isbn, titulo, subtitulo, anio_publicacion, edicion, 
+        isbn, titulo, subtitulo, autor, categoria, anio_publicacion, edicion, 
         editorial, idioma, descripcion, numero_paginas, ubicacion, portada,
         copias_totales, copias_disponibles 
     } = req.body;
@@ -74,14 +81,17 @@ const actualizarLibro = async (req, res) => {
         let disponibles = copias_disponibles !== undefined ? parseInt(copias_disponibles, 10) : actual[0].copias_disponibles;
         if (disponibles > totalCopias) disponibles = totalCopias;
 
+        const autorLimpio = autor ? String(autor).trim() : null;
+        const categoriaLimpia = categoria && String(categoria).trim() ? String(categoria).trim() : 'General';
+
         const [result] = await pool.query(
             `UPDATE libros SET 
-                isbn = ?, titulo = ?, subtitulo = ?, anio_publicacion = ?, 
+                isbn = ?, titulo = ?, subtitulo = ?, autor = ?, categoria = ?, anio_publicacion = ?, 
                 edicion = ?, editorial = ?, idioma = ?, descripcion = ?, 
                 numero_paginas = ?, ubicacion = ?, portada = ?,
                 copias_totales = ?, copias_disponibles = ? 
              WHERE id_libro = ?`,
-            [isbn, titulo, subtitulo, anio_publicacion, edicion, editorial, idioma, descripcion, numero_paginas, ubicacion, portada, totalCopias, disponibles, id]
+            [isbn, titulo, subtitulo, autorLimpio, categoriaLimpia, anio_publicacion, edicion, editorial, idioma, descripcion, numero_paginas, ubicacion, portada, totalCopias, disponibles, id]
         );
         
         if (result.affectedRows === 0) {

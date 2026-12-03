@@ -9,6 +9,7 @@
 const assert = require('node:assert/strict');
 const { validarDatosUsuario } = require('../utils/validacionesUsuario');
 const { clasificarCumplimientoUsuario, construirReporteVencidos } = require('../utils/reporteVencidos');
+const { validarAutorizacionPrestamo, calcularRenovacionPrestamo } = require('../utils/reglasPrestamos');
 
 const TARIFA_MULTA_POR_DIA = 1000;
 
@@ -32,21 +33,7 @@ function ajustarCopiasLibro(copiasTotalesInput, copiasDisponiblesInput, actualTo
     return { totalCopias, disponibles };
 }
 
-// 3. Validación de reglas para autorizar préstamo (prestamos.controller.js - RF-12)
-function validarAutorizacionPrestamo({ estadoUsuario, tieneMultasPendientes, copiasDisponibles }) {
-    if (estadoUsuario !== 'Activo') {
-        return { autorizado: false, codigo: 400, motivo: 'Usuario no activo' };
-    }
-    if (tieneMultasPendientes) {
-        return { autorizado: false, codigo: 400, motivo: 'Usuario con multas pendientes' };
-    }
-    if (copiasDisponibles <= 0) {
-        return { autorizado: false, codigo: 400, motivo: 'Sin copias disponibles' };
-    }
-    return { autorizado: true, codigo: 201, copiasRestantes: copiasDisponibles - 1 };
-}
-
-// 4. Validación de estado de multa permitido (prestamos.controller.js - CP-003)
+// 3. Validación de estado de multa permitido (prestamos.controller.js - CP-003)
 function validarEstadoMulta(nuevoEstado) {
     return ['Pagada', 'Condonada', 'Pendiente'].includes(nuevoEstado);
 }
@@ -333,6 +320,59 @@ const casos = [
             assert.equal(reporte.resumen.totalMultasPendientes, 3000);
             assert.equal(reporte.personas[0].libros_en_mora.length, 1);
             assert.equal(reporte.personas[0].libros_en_mora[0].libro_titulo, 'Clean Code');
+        }
+    },
+    {
+        id: 'UT-016 (RF-12 / Tope Préstamos)',
+        descripcion: 'Rechaza nuevo préstamo cuando el lector ya tiene 3 préstamos simultáneos activos',
+        fn: () => {
+            const bloqueado = validarAutorizacionPrestamo({
+                estadoUsuario: 'Activo',
+                tieneMultasPendientes: false,
+                copiasDisponibles: 4,
+                prestamosActivosUsuario: 3
+            });
+            const permitido = validarAutorizacionPrestamo({
+                estadoUsuario: 'Activo',
+                tieneMultasPendientes: false,
+                copiasDisponibles: 4,
+                prestamosActivosUsuario: 2
+            });
+            assert.equal(bloqueado.autorizado, false);
+            assert.equal(bloqueado.codigo, 400);
+            assert.equal(permitido.autorizado, true);
+        }
+    },
+    {
+        id: 'UT-017 (RF-11 / Renovaciones)',
+        descripcion: 'Renueva préstamo activo (+7 días) hasta máx. 2 veces y rechaza préstamos vencidos',
+        fn: () => {
+            const ok = calcularRenovacionPrestamo({
+                estadoPrestamo: 'Activo',
+                fechaDevolucionEsperada: '2026-12-10',
+                renovacionesActuales: 0,
+                diasExtension: 7,
+                fechaReferencia: '2026-12-03'
+            });
+            const maxAlcanzado = calcularRenovacionPrestamo({
+                estadoPrestamo: 'Activo',
+                fechaDevolucionEsperada: '2026-12-10',
+                renovacionesActuales: 2,
+                diasExtension: 7,
+                fechaReferencia: '2026-12-03'
+            });
+            const vencido = calcularRenovacionPrestamo({
+                estadoPrestamo: 'Activo',
+                fechaDevolucionEsperada: '2026-12-01',
+                renovacionesActuales: 0,
+                diasExtension: 7,
+                fechaReferencia: '2026-12-03'
+            });
+            assert.equal(ok.permitido, true);
+            assert.equal(ok.nuevaFechaDevolucion, '2026-12-17');
+            assert.equal(ok.nuevasRenovaciones, 1);
+            assert.equal(maxAlcanzado.permitido, false);
+            assert.equal(vencido.permitido, false);
         }
     }
 ];

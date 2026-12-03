@@ -1,4 +1,11 @@
-const pool = require('./db');
+const pool = require('../db');
+
+async function ensureColumn(tableName, columnName, alterSql) {
+    const [cols] = await pool.query(`SHOW COLUMNS FROM ${tableName} LIKE ?`, [columnName]);
+    if (cols.length === 0) {
+        await pool.query(alterSql);
+    }
+}
 
 async function autoMigrateDatabase(intentos = 5) {
     for (let i = 1; i <= intentos; i++) {
@@ -12,6 +19,8 @@ async function autoMigrateDatabase(intentos = 5) {
                     isbn VARCHAR(17) NOT NULL UNIQUE,
                     titulo VARCHAR(200) NOT NULL,
                     subtitulo VARCHAR(200) NULL,
+                    autor VARCHAR(150) NULL,
+                    categoria VARCHAR(80) NOT NULL DEFAULT 'General',
                     anio_publicacion SMALLINT NOT NULL,
                     edicion VARCHAR(30) NULL,
                     editorial VARCHAR(100) NOT NULL,
@@ -25,15 +34,11 @@ async function autoMigrateDatabase(intentos = 5) {
                 )
             `);
 
-            // Verificar columnas de copias si libros fue creada en una versión anterior
-            const [columnasLibros] = await pool.query("SHOW COLUMNS FROM libros LIKE 'copias_totales'");
-            if (columnasLibros.length === 0) {
-                await pool.query(`
-                    ALTER TABLE libros 
-                    ADD COLUMN copias_totales INT NOT NULL DEFAULT 1,
-                    ADD COLUMN copias_disponibles INT NOT NULL DEFAULT 1
-                `);
-            }
+            // Migraciones incrementales en libros
+            await ensureColumn('libros', 'copias_totales', 'ALTER TABLE libros ADD COLUMN copias_totales INT NOT NULL DEFAULT 1');
+            await ensureColumn('libros', 'copias_disponibles', 'ALTER TABLE libros ADD COLUMN copias_disponibles INT NOT NULL DEFAULT 1');
+            await ensureColumn('libros', 'autor', 'ALTER TABLE libros ADD COLUMN autor VARCHAR(150) NULL AFTER subtitulo');
+            await ensureColumn('libros', 'categoria', "ALTER TABLE libros ADD COLUMN categoria VARCHAR(80) NOT NULL DEFAULT 'General' AFTER autor");
 
             // 2. Crear tabla usuarios institucionales
             await pool.query(`
@@ -60,11 +65,14 @@ async function autoMigrateDatabase(intentos = 5) {
                     fecha_devolucion_esperada DATE NOT NULL,
                     fecha_devolucion_real DATE NULL,
                     estado ENUM('Activo', 'Devuelto', 'Vencido') DEFAULT 'Activo',
+                    renovaciones INT NOT NULL DEFAULT 0,
                     observaciones TEXT NULL,
                     FOREIGN KEY (id_libro) REFERENCES libros(id_libro) ON DELETE RESTRICT,
                     FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) ON DELETE RESTRICT
                 )
             `);
+
+            await ensureColumn('prestamos', 'renovaciones', 'ALTER TABLE prestamos ADD COLUMN renovaciones INT NOT NULL DEFAULT 0 AFTER estado');
 
             // 4. Crear tabla multas
             await pool.query(`
@@ -93,6 +101,20 @@ async function autoMigrateDatabase(intentos = 5) {
                 )
             `);
 
+            // 6. Crear tabla reservas
+            await pool.query(`
+                CREATE TABLE IF NOT EXISTS reservas (
+                    id_reserva INT AUTO_INCREMENT PRIMARY KEY,
+                    id_libro INT NOT NULL,
+                    id_usuario INT NOT NULL,
+                    fecha_reserva TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    estado ENUM('Pendiente', 'Completada', 'Cancelada') DEFAULT 'Pendiente',
+                    observaciones VARCHAR(255) NULL,
+                    FOREIGN KEY (id_libro) REFERENCES libros(id_libro) ON DELETE CASCADE,
+                    FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) ON DELETE CASCADE
+                )
+            `);
+
             // Seed: Administrador Principal por defecto si no hay ninguno
             const [admins] = await pool.query('SELECT COUNT(*) as count FROM administradores');
             if (admins[0].count === 0) {
@@ -107,13 +129,18 @@ async function autoMigrateDatabase(intentos = 5) {
             const [librosCount] = await pool.query('SELECT COUNT(*) as count FROM libros');
             if (librosCount[0].count === 0) {
                 await pool.query(`
-                    INSERT INTO libros (isbn, titulo, subtitulo, anio_publicacion, edicion, editorial, idioma, descripcion, numero_paginas, ubicacion, portada, copias_totales, copias_disponibles)
+                    INSERT INTO libros (isbn, titulo, subtitulo, autor, categoria, anio_publicacion, edicion, editorial, idioma, descripcion, numero_paginas, ubicacion, portada, copias_totales, copias_disponibles)
                     VALUES 
-                    ('978-0132350884', 'Clean Code', 'A Handbook of Agile Software Craftsmanship', 2008, '1st Edition', 'Prentice Hall', 'Inglés', 'La guía canónica de buenas prácticas y código limpio para desarrolladores de software profesional.', 464, 'Estante A-12', 'https://images-na.ssl-images-amazon.com/images/I/41xShlnTZTL._SX376_BO1,204,203,200_.jpg', 5, 5),
-                    ('978-0201633610', 'Design Patterns', 'Elements of Reusable Object-Oriented Software', 1994, '1ra Edición', 'Addison-Wesley', 'Inglés', 'Catálogo de soluciones probadas y patrones de arquitectura de software fundamentales.', 395, 'Estante B-04', 'https://images-na.ssl-images-amazon.com/images/I/51szD9HC9pL._SX395_BO1,204,203,200_.jpg', 4, 4),
-                    ('978-0131103627', 'The C Programming Language', 'ANSI C Version', 1988, '2nd Edition', 'Prentice Hall', 'Inglés', 'La guía canónica del lenguaje C escrita por los propios creadores Brian Kernighan y Dennis Ritchie.', 272, 'Estante C-01', 'https://images-na.ssl-images-amazon.com/images/I/41as+WaA2yL._SX379_BO1,204,203,200_.jpg', 3, 3)
+                    ('978-0132350884', 'Clean Code', 'A Handbook of Agile Software Craftsmanship', 'Robert C. Martin', 'Ingeniería y Tecnología', 2008, '1st Edition', 'Prentice Hall', 'Inglés', 'La guía canónica de buenas prácticas y código limpio para desarrolladores de software profesional.', 464, 'Estante A-12', 'https://images-na.ssl-images-amazon.com/images/I/41xShlnTZTL._SX376_BO1,204,203,200_.jpg', 5, 5),
+                    ('978-0201633610', 'Design Patterns', 'Elements of Reusable Object-Oriented Software', 'Erich Gamma, Richard Helm, Ralph Johnson, John Vlissides', 'Ciencias de la Computación', 1994, '1ra Edición', 'Addison-Wesley', 'Inglés', 'Catálogo de soluciones probadas y patrones de arquitectura de software fundamentales.', 395, 'Estante B-04', 'https://images-na.ssl-images-amazon.com/images/I/51szD9HC9pL._SX395_BO1,204,203,200_.jpg', 4, 4),
+                    ('978-0131103627', 'The C Programming Language', 'ANSI C Version', 'Brian W. Kernighan, Dennis M. Ritchie', 'Ciencias de la Computación', 1988, '2nd Edition', 'Prentice Hall', 'Inglés', 'La guía canónica del lenguaje C escrita por los propios creadores Brian Kernighan y Dennis Ritchie.', 272, 'Estante C-01', 'https://images-na.ssl-images-amazon.com/images/I/41as+WaA2yL._SX379_BO1,204,203,200_.jpg', 3, 3)
                 `);
                 console.log('📚 Libros iniciales insertados en la base de datos.');
+            } else {
+                // Completar autor/categoria en libros semilla existentes si estaban vacíos
+                await pool.query("UPDATE libros SET autor = 'Robert C. Martin', categoria = 'Ingeniería y Tecnología' WHERE isbn = '978-0132350884' AND autor IS NULL");
+                await pool.query("UPDATE libros SET autor = 'Erich Gamma, Richard Helm, Ralph Johnson, John Vlissides', categoria = 'Ciencias de la Computación' WHERE isbn = '978-0201633610' AND autor IS NULL");
+                await pool.query("UPDATE libros SET autor = 'Brian W. Kernighan, Dennis M. Ritchie', categoria = 'Ciencias de la Computación' WHERE isbn = '978-0131103627' AND autor IS NULL");
             }
 
             // Seed: Usuarios iniciales si no hay ninguno

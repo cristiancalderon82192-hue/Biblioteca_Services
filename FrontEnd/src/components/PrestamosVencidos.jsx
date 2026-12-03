@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import api from '../api/config';
+import ComprobanteModal from './ComprobanteModal';
 
 const escapeCsv = (value) => {
     if (value === null || value === undefined) return '""';
@@ -35,6 +36,7 @@ const PrestamosVencidos = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [notificacion, setNotificacion] = useState({ visible: false, tipo: '', mensaje: '' });
     const [prestamoDevolver, setPrestamoDevolver] = useState(null);
+    const [comprobanteActivo, setComprobanteActivo] = useState(null);
 
     const notificar = (tipo, mensaje) => {
         setNotificacion({ visible: true, tipo, mensaje });
@@ -444,6 +446,28 @@ const PrestamosVencidos = () => {
                                             </td>
                                             <td className="py-4 px-6 text-right">
                                                 <div className="flex items-center justify-end gap-2">
+                                                    <button
+                                                        onClick={() => setComprobanteActivo({
+                                                            tipo: 'MULTA',
+                                                            folio: p.id_multa ? `MUL-${p.id_multa}` : `MOR-${p.id_prestamo}`,
+                                                            personaNombre: p.usuario_nombre,
+                                                            personaDocumento: p.usuario_documento,
+                                                            personaContacto: p.usuario_telefono || p.usuario_email,
+                                                            libroTitulo: p.libro_titulo,
+                                                            libroIsbn: p.libro_isbn,
+                                                            detalles: [
+                                                                { etiqueta: 'Fecha Límite de Devolución', valor: String(p.fecha_devolucion_esperada).split('T')[0] },
+                                                                { etiqueta: 'Días de Mora', valor: `${p.dias_mora} día(s)` },
+                                                                { etiqueta: 'Tarifa Diaria', valor: `$${Number(vencidosData.tarifaDiaria || 1000).toLocaleString()}` },
+                                                                { etiqueta: 'Monto de Multa', valor: `$${Number(p.monto_multa || 0).toLocaleString()}`, destacado: true },
+                                                                { etiqueta: 'Estado de Multa', valor: p.multa_estado }
+                                                            ]
+                                                        })}
+                                                        className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium transition-colors"
+                                                        title="Imprimir comprobante de mora o pago"
+                                                    >
+                                                        Comprobante
+                                                    </button>
                                                     {p.estado !== 'Devuelto' && (
                                                         <button
                                                             onClick={() => setPrestamoDevolver(p)}
@@ -750,6 +774,7 @@ const PrestamosVencidos = () => {
                     </div>
                 </div>
             )}
+            <ComprobanteModal comprobante={comprobanteActivo} onClose={() => setComprobanteActivo(null)} />
         </div>
     );
 };

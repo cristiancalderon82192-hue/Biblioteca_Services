@@ -8,6 +8,7 @@ import GestionPrestamos from './components/GestionPrestamos';
 import PrestamosVencidos from './components/PrestamosVencidos';
 import HistorialPrestamos from './components/HistorialPrestamos';
 import GestionAdmins from './components/GestionAdmins';
+import GestionReservas from './components/GestionReservas';
 
 function App() {
   // Estado de autenticación
@@ -152,6 +153,14 @@ function App() {
                     <span>5. Historial de Préstamos</span>
                 </button>
 
+                <button 
+                    onClick={() => setActiveModule('reservas')}
+                    className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl transition-all duration-200 text-sm ${activeModule === 'reservas' ? 'bg-amber-500 text-white shadow-lg shadow-amber-900/40 font-semibold' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'}`}
+                >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    <span>6. Reservas de Libros</span>
+                </button>
+
                 {/* NUEVO MÓDULO: GESTIÓN DE ADMINISTRADORES */}
                 <p className="px-3 text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-4 mb-2">Seguridad & Equipo</p>
 
@@ -213,6 +222,7 @@ function App() {
                     {activeModule === 'prestamos' && '3. Gestión de Préstamos y Devoluciones'}
                     {activeModule === 'vencidos' && '4. Control de Préstamos Vencidos y Multas'}
                     {activeModule === 'historial' && '5. Historial y Auditoría de Préstamos'}
+                    {activeModule === 'reservas' && '6. Cola de Reservas de Libros'}
                     {activeModule === 'admins' && 'Gestión de Administradores del Sistema'}
                 </h2>
                 <p className="text-xs text-slate-500">Sistema Institucional de Gestión Bibliotecaria</p>
@@ -249,7 +259,7 @@ function App() {
         <div className="p-8 max-w-7xl mx-auto w-full flex-1">
             
             {activeModule === 'dashboard' && (
-                <Dashboard onNavigate={setActiveModule} />
+                <Dashboard onNavigate={setActiveModule} esVisitante={!usuarioActual} />
             )}
             
             {activeModule === 'registro_libro' && (
@@ -263,7 +273,7 @@ function App() {
             )}
 
             {activeModule === 'inventario' && (
-                <InventarioLibros onSolicitarPrestamo={usuarioActual ? irAPrestamoConLibro : null} />
+                <InventarioLibros onSolicitarPrestamo={usuarioActual ? irAPrestamoConLibro : null} esVisitante={!usuarioActual} />
             )}
 
             {activeModule === 'prestamos' && (
@@ -279,6 +289,10 @@ function App() {
 
             {activeModule === 'historial' && (
                 <HistorialPrestamos />
+            )}
+
+            {activeModule === 'reservas' && (
+                <GestionReservas onPrestarDesdeReserva={irAPrestamoConLibro} />
             )}
 
             {activeModule === 'admins' && (

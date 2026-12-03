@@ -8,6 +8,7 @@ const adminsRoutes = require('./routes/admins.routes');
 const librosRoutes = require('./routes/libros.routes');
 const usuariosRoutes = require('./routes/usuarios.routes');
 const prestamosRoutes = require('./routes/prestamos.routes');
+const reservasRoutes = require('./routes/reservas.routes');
 
 const app = express();
 
@@ -70,6 +71,7 @@ app.use('/api/admins', adminsRoutes);
 app.use('/api/libros', librosRoutes);
 app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/prestamos', prestamosRoutes);
+app.use('/api/reservas', reservasRoutes);
 
 const PORT = process.env.PORT || 3001;
 

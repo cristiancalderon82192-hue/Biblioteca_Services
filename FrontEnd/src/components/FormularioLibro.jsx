@@ -3,9 +3,9 @@ import api from '../api/config';
 
 const FormularioLibro = () => {
     const [libro, setLibro] = useState({
-        isbn: '', titulo: '', subtitulo: '', anio_publicacion: '',
-        edicion: '', editorial: '', idioma: '', descripcion: '',
-        numero_paginas: '', ubicacion: '', portada: '', copias_totales: 1
+        isbn: '', titulo: '', subtitulo: '', autor: '', categoria: 'General',
+        anio_publicacion: '', edicion: '', editorial: '', idioma: '',
+        descripcion: '', numero_paginas: '', ubicacion: '', portada: '', copias_totales: 1
     });
 
     const [modalConfig, setModalConfig] = useState({ isOpen: false, type: '', message: '' });
@@ -35,9 +35,9 @@ const FormularioLibro = () => {
     const closeModal = () => {
         if (modalConfig.type === 'success') {
             setLibro({
-                isbn: '', titulo: '', subtitulo: '', anio_publicacion: '',
-                edicion: '', editorial: '', idioma: '', descripcion: '',
-                numero_paginas: '', ubicacion: '', portada: '', copias_totales: 1
+                isbn: '', titulo: '', subtitulo: '', autor: '', categoria: 'General',
+                anio_publicacion: '', edicion: '', editorial: '', idioma: '',
+                descripcion: '', numero_paginas: '', ubicacion: '', portada: '', copias_totales: 1
             });
         }
         setModalConfig({ ...modalConfig, isOpen: false });
@@ -66,6 +66,26 @@ const FormularioLibro = () => {
                         <label className="text-sm font-semibold text-gray-700">Subtítulo</label>
                         <input type="text" name="subtitulo" value={libro.subtitulo} placeholder="Subtítulo (opcional)" onChange={handleChange} 
                             className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none" />
+                    </div>
+                    <div className="space-y-1">
+                        <label className="text-sm font-semibold text-gray-700">Autor(es) *</label>
+                        <input type="text" name="autor" value={libro.autor} placeholder="Ej: Robert C. Martin" onChange={handleChange} required 
+                            className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none" />
+                    </div>
+                    <div className="space-y-1">
+                        <label className="text-sm font-semibold text-gray-700">Categoría / Área *</label>
+                        <select name="categoria" value={libro.categoria} onChange={handleChange} required
+                            className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none bg-white">
+                            <option value="General">General</option>
+                            <option value="Ingeniería y Tecnología">Ingeniería y Tecnología</option>
+                            <option value="Ciencias de la Computación">Ciencias de la Computación</option>
+                            <option value="Matemáticas">Matemáticas</option>
+                            <option value="Ciencias Sociales">Ciencias Sociales</option>
+                            <option value="Literatura">Literatura</option>
+                            <option value="Administración">Administración</option>
+                            <option value="Derecho">Derecho</option>
+                            <option value="Ciencias de la Salud">Ciencias de la Salud</option>
+                        </select>
                     </div>
                     <div className="space-y-1">
                         <label className="text-sm font-semibold text-gray-700">Año de Publicación *</label>

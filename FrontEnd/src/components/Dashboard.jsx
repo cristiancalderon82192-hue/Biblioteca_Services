@@ -8,9 +8,18 @@ const images = [
     "https://images.unsplash.com/photo-1532012197267-da84d127e765?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80"  // Stack of books
 ];
 
-const Dashboard = ({ onNavigate }) => {
+const Dashboard = ({ onNavigate, esVisitante = false }) => {
     const [currentIndex, setCurrentIndex] = useState(0);
     const [metricas, setMetricas] = useState(null);
+
+    const navegarSiPermitido = (modulo) => {
+        if (!onNavigate) return;
+        if (esVisitante && modulo !== 'inventario') {
+            onNavigate('inventario');
+            return;
+        }
+        onNavigate(modulo);
+    };
 
     // Auto-play del carrusel
     useEffect(() => {
@@ -50,15 +59,17 @@ const Dashboard = ({ onNavigate }) => {
                     <div className="flex flex-wrap gap-3 pt-2">
                         {onNavigate && (
                             <>
+                                {!esVisitante && (
+                                    <button
+                                        onClick={() => navegarSiPermitido('prestamos')}
+                                        className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm shadow-md shadow-indigo-600/30 transition-all active:scale-95 flex items-center gap-2"
+                                    >
+                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+                                        Gestionar Préstamos
+                                    </button>
+                                )}
                                 <button
-                                    onClick={() => onNavigate('prestamos')}
-                                    className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm shadow-md shadow-indigo-600/30 transition-all active:scale-95 flex items-center gap-2"
-                                >
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
-                                    Gestionar Préstamos
-                                </button>
-                                <button
-                                    onClick={() => onNavigate('inventario')}
+                                    onClick={() => navegarSiPermitido('inventario')}
                                     className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm transition-all flex items-center gap-2"
                                 >
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
@@ -83,7 +94,7 @@ const Dashboard = ({ onNavigate }) => {
                 
                 {/* Libros & Copias */}
                 <div 
-                    onClick={() => onNavigate && onNavigate('inventario')}
+                    onClick={() => navegarSiPermitido('inventario')}
                     className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-all cursor-pointer group"
                 >
                     <div className="flex items-center justify-between">
@@ -102,7 +113,7 @@ const Dashboard = ({ onNavigate }) => {
 
                 {/* Usuarios Registrados */}
                 <div 
-                    onClick={() => onNavigate && onNavigate('usuarios')}
+                    onClick={() => navegarSiPermitido('usuarios')}
                     className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-all cursor-pointer group"
                 >
                     <div className="flex items-center justify-between">
@@ -121,7 +132,7 @@ const Dashboard = ({ onNavigate }) => {
 
                 {/* Préstamos Activos */}
                 <div 
-                    onClick={() => onNavigate && onNavigate('prestamos')}
+                    onClick={() => navegarSiPermitido('prestamos')}
                     className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-all cursor-pointer group"
                 >
                     <div className="flex items-center justify-between">
@@ -138,7 +149,7 @@ const Dashboard = ({ onNavigate }) => {
 
                 {/* Préstamos Vencidos y Multas */}
                 <div 
-                    onClick={() => onNavigate && onNavigate('vencidos')}
+                    onClick={() => navegarSiPermitido('vencidos')}
                     className={`bg-white p-6 rounded-2xl border shadow-sm hover:shadow-md transition-all cursor-pointer group ${
                         metricas && metricas.prestamosVencidos > 0 ? 'border-rose-300 ring-2 ring-rose-100' : 'border-slate-200'
                     }`}
@@ -158,6 +169,110 @@ const Dashboard = ({ onNavigate }) => {
                 </div>
 
             </div>
+
+            {/* Analítica y Gráficas del Sistema */}
+            {metricas?.analitica && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {/* Gráfica 1: Top 5 Libros Más Solicitados */}
+                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <h3 className="text-base font-bold text-slate-800">Top 5 Libros Más Solicitados</h3>
+                                <p className="text-xs text-slate-500">Demanda histórica por título y autor</p>
+                            </div>
+                            {!esVisitante && (
+                                <button
+                                    onClick={() => navegarSiPermitido('reservas')}
+                                    className="text-xs font-bold px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100"
+                                >
+                                    {metricas.reservasPendientes || 0} reserva(s) pendiente(s)
+                                </button>
+                            )}
+                        </div>
+
+                        <div className="space-y-3">
+                            {(metricas.analitica.topLibros || []).length === 0 ? (
+                                <p className="text-xs text-slate-400">Sin datos de libros aún.</p>
+                            ) : (
+                                (() => {
+                                    const maxVal = Math.max(1, ...metricas.analitica.topLibros.map(b => Number(b.total_prestamos) || 0));
+                                    return metricas.analitica.topLibros.map((libro, idx) => {
+                                        const count = Number(libro.total_prestamos) || 0;
+                                        const pct = Math.round((count / maxVal) * 100);
+                                        return (
+                                            <div key={libro.id_libro} className="space-y-1">
+                                                <div className="flex justify-between text-xs">
+                                                    <span className="font-semibold text-slate-700 truncate pr-2">
+                                                        {idx + 1}. {libro.titulo} <span className="text-slate-400 font-normal">({libro.autor || 'Autor N/A'})</span>
+                                                    </span>
+                                                    <span className="font-bold text-indigo-600 whitespace-nowrap">{count} prést.</span>
+                                                </div>
+                                                <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                                    <div className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full transition-all duration-500" style={{ width: `${Math.max(4, pct)}%` }} />
+                                                </div>
+                                            </div>
+                                        );
+                                    });
+                                })()
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Gráfica 2: Préstamos por Mes + Cumplimiento + Categorías */}
+                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+                        <div>
+                            <h3 className="text-base font-bold text-slate-800">Actividad Mensual y Cumplimiento</h3>
+                            <p className="text-xs text-slate-500">Comportamiento de préstamos últimos 6 meses y entregas</p>
+                        </div>
+
+                        {/* Barras por Mes */}
+                        <div className="flex items-end gap-3 h-28 pt-2 border-b border-slate-100 pb-2">
+                            {(metricas.analitica.prestamosPorMes || []).length === 0 ? (
+                                <p className="text-xs text-slate-400 my-auto mx-auto">Aún no hay movimientos en los últimos 6 meses.</p>
+                            ) : (
+                                (() => {
+                                    const maxMes = Math.max(1, ...metricas.analitica.prestamosPorMes.map(m => Number(m.total) || 0));
+                                    return metricas.analitica.prestamosPorMes.map((m) => {
+                                        const total = Number(m.total) || 0;
+                                        const alturaPct = Math.max(15, Math.round((total / maxMes) * 100));
+                                        return (
+                                            <div key={m.mes} className="flex-1 flex flex-col items-center justify-end h-full gap-1">
+                                                <span className="text-[11px] font-bold text-slate-700">{total}</span>
+                                                <div className="w-full max-w-[38px] bg-indigo-500 rounded-t-lg transition-all duration-500" style={{ height: `${alturaPct}%` }} />
+                                                <span className="text-[10px] font-mono text-slate-500">{m.mes}</span>
+                                            </div>
+                                        );
+                                    });
+                                })()
+                            )}
+                        </div>
+
+                        {/* Resumen de Cumplimiento + Categorías */}
+                        <div className="grid grid-cols-3 gap-3 text-center">
+                            <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-100">
+                                <p className="text-lg font-extrabold text-emerald-700">{metricas.analitica.cumplimiento?.a_tiempo || 0}</p>
+                                <p className="text-[11px] font-semibold text-emerald-600">A tiempo</p>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-100">
+                                <p className="text-lg font-extrabold text-rose-700">{metricas.analitica.cumplimiento?.con_mora || 0}</p>
+                                <p className="text-[11px] font-semibold text-rose-600">Con mora</p>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-blue-50 border border-blue-100">
+                                <p className="text-lg font-extrabold text-blue-700">{metricas.analitica.cumplimiento?.en_curso || 0}</p>
+                                <p className="text-[11px] font-semibold text-blue-600">En curso</p>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2 pt-1">
+                            {(metricas.analitica.porCategoria || []).map((cat) => (
+                                <span key={cat.categoria} className="text-[11px] px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 font-medium">
+                                    {cat.categoria}: <strong>{cat.cantidad_libros}</strong> lib. / <strong>{cat.total_prestamos}</strong> prést.
+                                </span>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Carrusel de Imágenes */}
             <div>

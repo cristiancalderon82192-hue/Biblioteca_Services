@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import api from '../api/config';
+import ComprobanteModal from './ComprobanteModal';
 
 const GestionPrestamos = ({ libroPreseleccionado, onLimpiarLibroPreseleccionado }) => {
     const [prestamos, setPrestamos] = useState([]);
@@ -33,6 +34,7 @@ const GestionPrestamos = ({ libroPreseleccionado, onLimpiarLibroPreseleccionado 
     // Modal devolución
     const [prestamoDevolver, setPrestamoDevolver] = useState(null);
     const [observacionDevolucion, setObservacionDevolucion] = useState('');
+    const [comprobanteActivo, setComprobanteActivo] = useState(null);
     
     // Notificación
     const [notificacion, setNotificacion] = useState({ visible: false, tipo: '', mensaje: '' });
@@ -150,12 +152,47 @@ const GestionPrestamos = ({ libroPreseleccionado, onLimpiarLibroPreseleccionado 
         }
 
         try {
+            const libroActual = libroSeleccionado;
+            const usuarioActual = usuarioSeleccionado;
+            const fechaPres = nuevoPrestamo.fecha_prestamo;
+            const fechaEsp = nuevoPrestamo.fecha_devolucion_esperada;
+            const obs = nuevoPrestamo.observaciones;
+
             const res = await api.post('/api/prestamos', nuevoPrestamo);
             notificar('success', res.data.mensaje || 'Préstamo registrado exitosamente.');
             limpiarModalPrestamo();
             cargarDatos();
+
+            if (libroActual && usuarioActual) {
+                setComprobanteActivo({
+                    tipo: 'PRESTAMO',
+                    folio: `PRE-${res.data.id_prestamo}`,
+                    personaNombre: `${usuarioActual.nombre} ${usuarioActual.apellido}`,
+                    personaDocumento: usuarioActual.documento_identidad,
+                    personaContacto: usuarioActual.telefono || usuarioActual.email,
+                    libroTitulo: libroActual.titulo,
+                    libroAutor: libroActual.autor,
+                    libroIsbn: libroActual.isbn,
+                    detalles: [
+                        { etiqueta: 'Fecha de Préstamo', valor: fechaPres },
+                        { etiqueta: 'Fecha Límite de Devolución', valor: fechaEsp, destacado: true },
+                        { etiqueta: 'Estado', valor: 'Activo' }
+                    ],
+                    observaciones: obs
+                });
+            }
         } catch (error) {
             notificar('error', error.response?.data?.error || 'No se pudo registrar el préstamo.');
+        }
+    };
+
+    const handleRenovarPrestamo = async (prestamo) => {
+        try {
+            const res = await api.put(`/api/prestamos/${prestamo.id_prestamo}/renovar`, { dias: 7 });
+            notificar('success', res.data.mensaje);
+            cargarDatos();
+        } catch (error) {
+            notificar('error', error.response?.data?.error || 'No se pudo renovar el préstamo.');
         }
     };
 
@@ -163,14 +200,38 @@ const GestionPrestamos = ({ libroPreseleccionado, onLimpiarLibroPreseleccionado 
         if (!prestamoDevolver) return;
 
         try {
-            const res = await api.put(`/api/prestamos/${prestamoDevolver.id_prestamo}/devolucion`, {
-                fecha_devolucion_real: new Date().toISOString().split('T')[0],
+            const prestamoRef = prestamoDevolver;
+            const fechaReal = new Date().toISOString().split('T')[0];
+            const res = await api.put(`/api/prestamos/${prestamoRef.id_prestamo}/devolucion`, {
+                fecha_devolucion_real: fechaReal,
                 observaciones: observacionDevolucion
             });
             notificar('success', res.data.mensaje);
             setPrestamoDevolver(null);
             setObservacionDevolucion('');
             cargarDatos();
+
+            setComprobanteActivo({
+                tipo: res.data.diasRetraso > 0 ? 'MULTA' : 'DEVOLUCION',
+                folio: `DEV-${prestamoRef.id_prestamo}`,
+                personaNombre: prestamoRef.usuario_nombre,
+                personaDocumento: prestamoRef.usuario_documento,
+                personaContacto: prestamoRef.usuario_telefono || prestamoRef.usuario_email,
+                libroTitulo: prestamoRef.libro_titulo,
+                libroAutor: prestamoRef.libro_autor,
+                libroIsbn: prestamoRef.libro_isbn,
+                detalles: [
+                    { etiqueta: 'Fecha Devolución Esperada', valor: String(prestamoRef.fecha_devolucion_esperada).split('T')[0] },
+                    { etiqueta: 'Fecha Devolución Real', valor: fechaReal },
+                    { etiqueta: 'Días de Retraso', valor: `${res.data.diasRetraso || 0} día(s)` },
+                    {
+                        etiqueta: 'Multa Generada',
+                        valor: res.data.multa ? `$${Number(res.data.multa.montoMulta).toLocaleString()} (${res.data.multa.estado})` : '$0 (Sin mora)',
+                        destacado: Boolean(res.data.multa)
+                    }
+                ],
+                observaciones: observacionDevolucion
+            });
         } catch (error) {
             notificar('error', error.response?.data?.error || 'Error al registrar devolución.');
             setPrestamoDevolver(null);
@@ -194,6 +255,8 @@ const GestionPrestamos = ({ libroPreseleccionado, onLimpiarLibroPreseleccionado 
         const term = busquedaLibroModal.toLowerCase();
         return (
             (l.titulo && l.titulo.toLowerCase().includes(term)) ||
+            (l.autor && l.autor.toLowerCase().includes(term)) ||
+            (l.categoria && l.categoria.toLowerCase().includes(term)) ||
             (l.isbn && l.isbn.toLowerCase().includes(term)) ||
             (l.editorial && l.editorial.toLowerCase().includes(term))
         );
@@ -313,7 +376,12 @@ const GestionPrestamos = ({ libroPreseleccionado, onLimpiarLibroPreseleccionado 
                                                     )}
                                                     <div>
                                                         <p className="font-semibold text-slate-800 line-clamp-1">{p.libro_titulo}</p>
-                                                        <p className="text-xs text-slate-400 font-mono">ISBN: {p.libro_isbn}</p>
+                                                        <p className="text-xs text-slate-500">{p.libro_autor || 'Autor N/A'} · <span className="font-mono">ISBN: {p.libro_isbn}</span></p>
+                                                        {p.renovaciones > 0 && (
+                                                            <span className="inline-block mt-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
+                                                                Renovado {p.renovaciones}/2
+                                                            </span>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </td>
@@ -347,13 +415,47 @@ const GestionPrestamos = ({ libroPreseleccionado, onLimpiarLibroPreseleccionado 
                                                 )}
                                             </td>
                                             <td className="py-4 px-6 text-right">
-                                                <button
-                                                    onClick={() => setPrestamoDevolver(p)}
-                                                    className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-md shadow-emerald-600/20 transition-all flex items-center gap-1.5 ml-auto"
-                                                >
-                                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-                                                    <span>Devolver</span>
-                                                </button>
+                                                <div className="flex items-center justify-end gap-2">
+                                                    {!estaVencido && (p.renovaciones || 0) < 2 && (
+                                                        <button
+                                                            onClick={() => handleRenovarPrestamo(p)}
+                                                            className="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold text-xs rounded-xl transition-all"
+                                                            title="Extender 7 días la devolución (máx. 2 renovaciones)"
+                                                        >
+                                                            Renovar +7d
+                                                        </button>
+                                                    )}
+                                                    <button
+                                                        onClick={() => setComprobanteActivo({
+                                                            tipo: 'PRESTAMO',
+                                                            folio: `PRE-${p.id_prestamo}`,
+                                                            personaNombre: p.usuario_nombre,
+                                                            personaDocumento: p.usuario_documento,
+                                                            personaContacto: p.usuario_telefono || p.usuario_email,
+                                                            libroTitulo: p.libro_titulo,
+                                                            libroAutor: p.libro_autor,
+                                                            libroIsbn: p.libro_isbn,
+                                                            detalles: [
+                                                                { etiqueta: 'Fecha de Préstamo', valor: String(p.fecha_prestamo).split('T')[0] },
+                                                                { etiqueta: 'Fecha Límite de Devolución', valor: String(p.fecha_devolucion_esperada).split('T')[0], destacado: estaVencido },
+                                                                { etiqueta: 'Renovaciones', valor: `${p.renovaciones || 0} / 2` },
+                                                                { etiqueta: 'Estado', valor: p.estado }
+                                                            ],
+                                                            observaciones: p.observaciones
+                                                        })}
+                                                        className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-all"
+                                                        title="Ver o imprimir comprobante"
+                                                    >
+                                                        Comprobante
+                                                    </button>
+                                                    <button
+                                                        onClick={() => setPrestamoDevolver(p)}
+                                                        className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-md shadow-emerald-600/20 transition-all flex items-center gap-1.5"
+                                                    >
+                                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                                                        <span>Devolver</span>
+                                                    </button>
+                                                </div>
                                             </td>
                                         </tr>
                                     );
@@ -673,6 +775,7 @@ const GestionPrestamos = ({ libroPreseleccionado, onLimpiarLibroPreseleccionado 
                     </div>
                 </div>
             )}
+            <ComprobanteModal comprobante={comprobanteActivo} onClose={() => setComprobanteActivo(null)} />
         </div>
     );
 };

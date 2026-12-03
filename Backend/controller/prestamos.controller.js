@@ -1,5 +1,9 @@
 const pool = require('../db');
 const { construirReporteVencidos } = require('../utils/reporteVencidos');
+const {
+    MAX_PRESTAMOS_SIMULTANEOS,
+    calcularRenovacionPrestamo
+} = require('../utils/reglasPrestamos');
 
 // Tarifa fija de multa por día de retraso (en pesos / moneda local)
 const TARIFA_MULTA_POR_DIA = 1000;
@@ -40,6 +44,18 @@ const crearPrestamo = async (req, res) => {
             return res.status(400).json({ error: 'El usuario tiene multas pendientes de pago. Debe saldarlas antes de solicitar nuevos préstamos.' });
         }
 
+        // 2b. Validar límite máximo de préstamos simultáneos por lector
+        const [activosUsuario] = await connection.query(
+            "SELECT COUNT(*) AS total FROM prestamos WHERE id_usuario = ? AND estado IN ('Activo', 'Vencido')",
+            [id_usuario]
+        );
+        if (activosUsuario[0].total >= MAX_PRESTAMOS_SIMULTANEOS) {
+            await connection.rollback();
+            return res.status(400).json({
+                error: `El usuario ya alcanzó el límite máximo de ${MAX_PRESTAMOS_SIMULTANEOS} préstamos simultáneos activos.`
+            });
+        }
+
         // 3. Validar disponibilidad del libro (Requerimiento 2)
         const [libros] = await connection.query('SELECT id_libro, titulo, copias_disponibles FROM libros WHERE id_libro = ? FOR UPDATE', [id_libro]);
         if (libros.length === 0) {
@@ -59,6 +75,12 @@ const crearPrestamo = async (req, res) => {
 
         // 5. Decrementar disponibilidad del libro
         await connection.query('UPDATE libros SET copias_disponibles = copias_disponibles - 1 WHERE id_libro = ?', [id_libro]);
+
+        // 6. Si el usuario tenía una reserva pendiente de este libro, marcarla como Completada
+        await connection.query(
+            "UPDATE reservas SET estado = 'Completada' WHERE id_libro = ? AND id_usuario = ? AND estado = 'Pendiente'",
+            [id_libro, id_usuario]
+        );
 
         await connection.commit();
         res.status(201).json({ 
@@ -183,10 +205,13 @@ const obtenerPrestamosActivos = async (req, res) => {
                 p.fecha_prestamo,
                 p.fecha_devolucion_esperada,
                 p.estado,
+                p.renovaciones,
                 p.observaciones,
                 l.id_libro,
                 l.titulo AS libro_titulo,
                 l.isbn AS libro_isbn,
+                l.autor AS libro_autor,
+                l.categoria AS libro_categoria,
                 l.portada AS libro_portada,
                 u.id_usuario,
                 u.documento_identidad AS usuario_documento,
@@ -438,21 +463,150 @@ const actualizarEstadoMulta = async (req, res) => {
     }
 };
 
-// Métricas generales para el Dashboard
+// Renovar préstamo activo extendiendo su fecha límite
+const renovarPrestamo = async (req, res) => {
+    const { id } = req.params;
+    const dias = req.body?.dias || 7;
+
+    const connection = await pool.getConnection();
+    try {
+        await connection.beginTransaction();
+
+        const [prestamos] = await connection.query(`
+            SELECT p.*, u.estado AS usuario_estado, l.titulo AS libro_titulo
+            FROM prestamos p
+            JOIN usuarios u ON p.id_usuario = u.id_usuario
+            JOIN libros l ON p.id_libro = l.id_libro
+            WHERE p.id_prestamo = ? FOR UPDATE
+        `, [id]);
+
+        if (prestamos.length === 0) {
+            await connection.rollback();
+            return res.status(404).json({ error: 'Préstamo no encontrado.' });
+        }
+
+        const prestamo = prestamos[0];
+
+        if (prestamo.usuario_estado !== 'Activo') {
+            await connection.rollback();
+            return res.status(400).json({ error: 'El lector no se encuentra Activo para renovar préstamos.' });
+        }
+
+        const [multasPendientes] = await connection.query(`
+            SELECT m.id_multa
+            FROM multas m
+            JOIN prestamos p ON m.id_prestamo = p.id_prestamo
+            WHERE p.id_usuario = ? AND m.estado = 'Pendiente'
+        `, [prestamo.id_usuario]);
+
+        if (multasPendientes.length > 0) {
+            await connection.rollback();
+            return res.status(400).json({ error: 'El usuario tiene multas pendientes y no puede renovar préstamos.' });
+        }
+
+        const resultado = calcularRenovacionPrestamo({
+            estadoPrestamo: prestamo.estado,
+            fechaDevolucionEsperada: prestamo.fecha_devolucion_esperada,
+            renovacionesActuales: prestamo.renovaciones || 0,
+            diasExtension: dias
+        });
+
+        if (!resultado.permitido) {
+            await connection.rollback();
+            return res.status(400).json({ error: resultado.motivo });
+        }
+
+        await connection.query(
+            `UPDATE prestamos 
+             SET fecha_devolucion_esperada = ?, 
+                 renovaciones = ?,
+                 observaciones = CONCAT(COALESCE(observaciones, ''), ' [Renovado +', ?, 'd]')
+             WHERE id_prestamo = ?`,
+            [resultado.nuevaFechaDevolucion, resultado.nuevasRenovaciones, parseInt(dias, 10) || 7, id]
+        );
+
+        await connection.commit();
+        res.status(200).json({
+            mensaje: `Préstamo de "${prestamo.libro_titulo}" renovado exitosamente hasta ${resultado.nuevaFechaDevolucion}.`,
+            nueva_fecha_devolucion: resultado.nuevaFechaDevolucion,
+            renovaciones: resultado.nuevasRenovaciones
+        });
+    } catch (error) {
+        await connection.rollback();
+        console.error('Error al renovar préstamo:', error);
+        res.status(500).json({ error: 'Error interno al renovar el préstamo.' });
+    } finally {
+        connection.release();
+    }
+};
+
+// Métricas generales y analítica para el Dashboard
 const obtenerMetricasDashboard = async (req, res) => {
     try {
         const [librosCount] = await pool.query('SELECT COUNT(*) AS total_libros, COALESCE(SUM(copias_totales),0) AS total_ejemplares, COALESCE(SUM(copias_disponibles),0) AS total_disponibles FROM libros');
         const [usuariosCount] = await pool.query("SELECT COUNT(*) AS total_usuarios, COUNT(CASE WHEN estado = 'Activo' THEN 1 END) AS usuarios_activos FROM usuarios");
-        const [prestamosActivos] = await pool.query("SELECT COUNT(*) AS total FROM prestamos WHERE estado = 'Activo'");
+        const [prestamosActivos] = await pool.query("SELECT COUNT(*) AS total FROM prestamos WHERE estado = 'Activo' AND fecha_devolucion_esperada >= CURDATE()");
         const [prestamosVencidos] = await pool.query("SELECT COUNT(*) AS total FROM prestamos WHERE estado = 'Vencido' OR (estado = 'Activo' AND fecha_devolucion_esperada < CURDATE())");
         const [multasInfo] = await pool.query("SELECT COUNT(*) AS total_multas, COALESCE(SUM(CASE WHEN estado = 'Pendiente' THEN monto_multa ELSE 0 END), 0) AS total_monto_pendiente FROM multas");
+
+        const [topLibros] = await pool.query(`
+            SELECT l.id_libro, l.titulo, l.autor, l.categoria, COUNT(p.id_prestamo) AS total_prestamos
+            FROM libros l
+            LEFT JOIN prestamos p ON l.id_libro = p.id_libro
+            GROUP BY l.id_libro, l.titulo, l.autor, l.categoria
+            ORDER BY total_prestamos DESC, l.id_libro ASC
+            LIMIT 5
+        `);
+
+        const [porCategoria] = await pool.query(`
+            SELECT 
+                COALESCE(NULLIF(l.categoria, ''), 'General') AS categoria,
+                COUNT(DISTINCT l.id_libro) AS cantidad_libros,
+                COUNT(p.id_prestamo) AS total_prestamos
+            FROM libros l
+            LEFT JOIN prestamos p ON l.id_libro = p.id_libro
+            GROUP BY COALESCE(NULLIF(l.categoria, ''), 'General')
+            ORDER BY total_prestamos DESC, cantidad_libros DESC
+            LIMIT 6
+        `);
+
+        const [prestamosPorMes] = await pool.query(`
+            SELECT 
+                DATE_FORMAT(fecha_prestamo, '%Y-%m') AS mes,
+                COUNT(*) AS total
+            FROM prestamos
+            WHERE fecha_prestamo >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH)
+            GROUP BY DATE_FORMAT(fecha_prestamo, '%Y-%m')
+            ORDER BY mes ASC
+        `);
+
+        const [cumplimiento] = await pool.query(`
+            SELECT
+                SUM(CASE WHEN estado = 'Devuelto' AND fecha_devolucion_real <= fecha_devolucion_esperada THEN 1 ELSE 0 END) AS a_tiempo,
+                SUM(CASE WHEN estado = 'Vencido' OR (estado = 'Devuelto' AND fecha_devolucion_real > fecha_devolucion_esperada) THEN 1 ELSE 0 END) AS con_mora,
+                SUM(CASE WHEN estado = 'Activo' AND fecha_devolucion_esperada >= CURDATE() THEN 1 ELSE 0 END) AS en_curso
+            FROM prestamos
+        `);
+
+        const [reservasPendientes] = await pool.query("SELECT COUNT(*) AS total FROM reservas WHERE estado = 'Pendiente'");
 
         res.status(200).json({
             libros: librosCount[0],
             usuarios: usuariosCount[0],
             prestamosActivos: prestamosActivos[0].total,
             prestamosVencidos: prestamosVencidos[0].total,
-            multas: multasInfo[0]
+            multas: multasInfo[0],
+            reservasPendientes: reservasPendientes[0].total,
+            analitica: {
+                topLibros,
+                porCategoria,
+                prestamosPorMes,
+                cumplimiento: {
+                    a_tiempo: Number(cumplimiento[0]?.a_tiempo) || 0,
+                    con_mora: Number(cumplimiento[0]?.con_mora) || 0,
+                    en_curso: Number(cumplimiento[0]?.en_curso) || 0
+                }
+            }
         });
     } catch (error) {
         console.error('Error al obtener métricas:', error);
@@ -463,6 +617,7 @@ const obtenerMetricasDashboard = async (req, res) => {
 module.exports = {
     crearPrestamo,
     registrarDevolucion,
+    renovarPrestamo,
     obtenerPrestamosActivos,
     obtenerPrestamosVencidos,
     obtenerReporteVencidos,
