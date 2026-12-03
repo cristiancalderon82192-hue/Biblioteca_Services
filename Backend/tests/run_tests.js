@@ -10,6 +10,7 @@ const assert = require('node:assert/strict');
 const { validarDatosUsuario } = require('../utils/validacionesUsuario');
 const { clasificarCumplimientoUsuario, construirReporteVencidos } = require('../utils/reporteVencidos');
 const { validarAutorizacionPrestamo, calcularRenovacionPrestamo } = require('../utils/reglasPrestamos');
+const { validarPasswordAlfanumerica, validarRegistroAuth } = require('../utils/validacionesAuth');
 
 const TARIFA_MULTA_POR_DIA = 1000;
 
@@ -373,6 +374,46 @@ const casos = [
             assert.equal(ok.nuevasRenovaciones, 1);
             assert.equal(maxAlcanzado.permitido, false);
             assert.equal(vencido.permitido, false);
+        }
+    },
+    {
+        id: 'UT-018 (RF-01 / Registro Auth)',
+        descripcion: 'Rechaza contraseñas solo numéricas, solo letras, cortas o con símbolos/espacios',
+        fn: () => {
+            assert.equal(validarPasswordAlfanumerica('123456').valido, false);
+            assert.equal(validarPasswordAlfanumerica('abcdef').valido, false);
+            assert.equal(validarPasswordAlfanumerica('a1b2c').valido, false);
+            assert.equal(validarPasswordAlfanumerica('abc@123').valido, false);
+            assert.equal(validarPasswordAlfanumerica('abc 123').valido, false);
+        }
+    },
+    {
+        id: 'UT-019 (RF-01 / Registro Auth)',
+        descripcion: 'Acepta contraseñas alfanuméricas válidas con letras y números (mín. 6 caracteres)',
+        fn: () => {
+            assert.equal(validarPasswordAlfanumerica('admin123').valido, true);
+            assert.equal(validarPasswordAlfanumerica('Biblio2026').valido, true);
+        }
+    },
+    {
+        id: 'UT-020 (RF-01 / Registro Auth)',
+        descripcion: 'Valida registro completo de cuenta rechazando correo inválido y aceptando registro válido',
+        fn: () => {
+            const invalido = validarRegistroAuth({
+                nombre: 'Laura',
+                apellido: 'Gómez',
+                email: 'correo-sin-arroba',
+                password: 'Biblio2026'
+            });
+            const valido = validarRegistroAuth({
+                nombre: 'Laura',
+                apellido: 'Gómez',
+                email: 'Laura.Gomez@universidad.edu',
+                password: 'Biblio2026'
+            });
+            assert.equal(invalido.valido, false);
+            assert.equal(valido.valido, true);
+            assert.equal(valido.datos.email, 'laura.gomez@universidad.edu');
         }
     }
 ];

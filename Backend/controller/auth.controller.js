@@ -1,4 +1,5 @@
 const pool = require('../db');
+const { validarRegistroAuth } = require('../utils/validacionesAuth');
 
 const login = async (req, res) => {
     const { email, password } = req.body;
@@ -56,4 +57,44 @@ const login = async (req, res) => {
     }
 };
 
-module.exports = { login };
+const register = async (req, res) => {
+    const { nombre, apellido, email, password, cargo } = req.body;
+
+    const validacion = validarRegistroAuth({ nombre, apellido, email, password });
+    if (!validacion.valido) {
+        return res.status(400).json({ error: validacion.error });
+    }
+
+    const { datos } = validacion;
+    const cargoFinal = cargo && String(cargo).trim() ? String(cargo).trim() : 'Bibliotecario';
+
+    try {
+        const [result] = await pool.query(
+            `INSERT INTO administradores (nombre, apellido, email, password, cargo, estado)
+             VALUES (?, ?, ?, ?, ?, 'Activo')`,
+            [datos.nombre, datos.apellido, datos.email, datos.password, cargoFinal]
+        );
+
+        return res.status(201).json({
+            mensaje: `Cuenta registrada exitosamente. Bienvenido, ${datos.nombre} ${datos.apellido}.`,
+            token: 'token-admin-' + result.insertId + '-' + Date.now(),
+            usuario: {
+                id_admin: result.insertId,
+                nombre: datos.nombre,
+                apellido: datos.apellido,
+                email: datos.email,
+                cargo: cargoFinal,
+                rol: cargoFinal,
+                avatar: `${datos.nombre.charAt(0)}${datos.apellido.charAt(0)}`
+            }
+        });
+    } catch (error) {
+        if (error.code === 'ER_DUP_ENTRY') {
+            return res.status(409).json({ error: 'Ya existe una cuenta registrada con este correo electrónico.' });
+        }
+        console.error('Error en registro de cuenta:', error);
+        res.status(500).json({ error: 'Error interno del servidor al registrar la cuenta.' });
+    }
+};
+
+module.exports = { login, register };

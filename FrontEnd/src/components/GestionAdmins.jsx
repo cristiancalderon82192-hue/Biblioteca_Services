@@ -42,8 +42,26 @@ const GestionAdmins = ({ adminLogueado }) => {
         cargarAdmins();
     }, []);
 
+    const validarPasswordAlfanumerica = (pass) => {
+        if (!pass || pass.length < 6 || pass.length > 50) {
+            return 'La contraseña debe tener entre 6 y 50 caracteres alfanuméricos.';
+        }
+        if (!/^[A-Za-z0-9]+$/.test(pass)) {
+            return 'La contraseña debe ser alfanumérica (solo letras y números, sin espacios ni símbolos).';
+        }
+        if (!/[A-Za-z]/.test(pass) || !/\d/.test(pass)) {
+            return 'La contraseña alfanumérica debe incluir al menos una letra y al menos un número.';
+        }
+        return null;
+    };
+
     const handleCrearAdmin = async (e) => {
         e.preventDefault();
+        const errorPass = validarPasswordAlfanumerica(nuevoAdmin.password);
+        if (errorPass) {
+            notificar('error', errorPass);
+            return;
+        }
         try {
             const res = await api.post('/api/admins', nuevoAdmin);
             notificar('success', res.data.mensaje);
@@ -64,6 +82,13 @@ const GestionAdmins = ({ adminLogueado }) => {
 
     const handleActualizarAdmin = async (e) => {
         e.preventDefault();
+        if (adminEditando.password && adminEditando.password.trim() !== '') {
+            const errorPass = validarPasswordAlfanumerica(adminEditando.password);
+            if (errorPass) {
+                notificar('error', errorPass);
+                return;
+            }
+        }
         try {
             const res = await api.put(`/api/admins/${adminEditando.id_admin}`, adminEditando);
             notificar('success', res.data.mensaje);
@@ -322,9 +347,13 @@ const GestionAdmins = ({ adminLogueado }) => {
                                 <div className="relative">
                                     <input
                                         type={mostrarPassword ? 'text' : 'password'}
-                                        placeholder="Mínimo 6 caracteres"
+                                        placeholder="Mínimo 6 caracteres alfanuméricos (letras y números)"
                                         value={nuevoAdmin.password}
                                         onChange={(e) => setNuevoAdmin({ ...nuevoAdmin, password: e.target.value })}
+                                        minLength={6}
+                                        maxLength={50}
+                                        pattern="(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9]{6,50}"
+                                        title="Solo letras y números, mínimo 6 caracteres, con al menos una letra y un número"
                                         required
                                         className="w-full px-3 py-2 pr-10 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm"
                                     />

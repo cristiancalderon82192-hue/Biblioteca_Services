@@ -1,4 +1,5 @@
 const pool = require('../db');
+const { validarPasswordAlfanumerica } = require('../utils/validacionesAuth');
 
 // Crear un nuevo administrador para acceder al sistema
 const crearAdmin = async (req, res) => {
@@ -6,6 +7,11 @@ const crearAdmin = async (req, res) => {
 
     if (!nombre || !apellido || !email || !password) {
         return res.status(400).json({ error: 'Nombre, apellido, correo y contraseña son obligatorios.' });
+    }
+
+    const validacionPass = validarPasswordAlfanumerica(password);
+    if (!validacionPass.valido) {
+        return res.status(400).json({ error: validacionPass.error });
     }
 
     const emailNormalizado = email.trim().toLowerCase();
@@ -66,6 +72,10 @@ const actualizarAdmin = async (req, res) => {
         const params = [nombre.trim(), apellido.trim(), email.trim().toLowerCase(), cargo, estado];
 
         if (password && password.trim() !== '') {
+            const validacionPass = validarPasswordAlfanumerica(password);
+            if (!validacionPass.valido) {
+                return res.status(400).json({ error: validacionPass.error });
+            }
             query += ', password = ?';
             params.push(password.trim());
         }
