@@ -1,22 +1,26 @@
 const pool = require('../db');
+const { validarDatosUsuario } = require('../utils/validacionesUsuario');
 
 const registrarUsuario = async (req, res) => {
     const { documento_identidad, nombre, apellido, email, telefono, tipo_usuario, estado } = req.body;
 
-    if (!documento_identidad || !nombre || !apellido || !email) {
-        return res.status(400).json({ error: 'Documento, nombre, apellido y correo electrónico son requeridos.' });
+    const validacion = validarDatosUsuario({ documento_identidad, nombre, apellido, email, telefono });
+    if (!validacion.valido) {
+        return res.status(400).json({ error: validacion.error });
     }
+
+    const { datos } = validacion;
 
     try {
         const [result] = await pool.query(
             `INSERT INTO usuarios (documento_identidad, nombre, apellido, email, telefono, tipo_usuario, estado)
              VALUES (?, ?, ?, ?, ?, ?, ?)`,
             [
-                documento_identidad.trim(),
-                nombre.trim(),
-                apellido.trim(),
-                email.trim(),
-                telefono ? telefono.trim() : null,
+                datos.documento_identidad,
+                datos.nombre,
+                datos.apellido,
+                datos.email,
+                datos.telefono,
                 tipo_usuario || 'Estudiante',
                 estado || 'Activo'
             ]
@@ -73,6 +77,13 @@ const actualizarUsuario = async (req, res) => {
     const { id } = req.params;
     const { documento_identidad, nombre, apellido, email, telefono, tipo_usuario, estado } = req.body;
 
+    const validacion = validarDatosUsuario({ documento_identidad, nombre, apellido, email, telefono });
+    if (!validacion.valido) {
+        return res.status(400).json({ error: validacion.error });
+    }
+
+    const { datos } = validacion;
+
     try {
         const [result] = await pool.query(
             `UPDATE usuarios SET 
@@ -84,7 +95,16 @@ const actualizarUsuario = async (req, res) => {
                 tipo_usuario = ?, 
                 estado = ?
              WHERE id_usuario = ?`,
-            [documento_identidad, nombre, apellido, email, telefono, tipo_usuario, estado, id]
+            [
+                datos.documento_identidad,
+                datos.nombre,
+                datos.apellido,
+                datos.email,
+                datos.telefono,
+                tipo_usuario || 'Estudiante',
+                estado || 'Activo',
+                id
+            ]
         );
 
         if (result.affectedRows === 0) {

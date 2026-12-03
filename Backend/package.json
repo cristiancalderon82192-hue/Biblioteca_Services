@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
-    "migrate": "node init_db.js"
+    "migrate": "node init_db.js",
+    "test": "node tests/run_tests.js"
   },
   "keywords": [
     "biblioteca",

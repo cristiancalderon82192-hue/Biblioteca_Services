@@ -1,0 +1,288 @@
+/**
+ * Suite Automatizada de Pruebas (Unitarias y Validación de Reglas de Negocio)
+ * Proyecto: Academic Library - Sistema de Gestión de Biblioteca Institucional
+ * Asignatura: Pruebas y gestión de la configuración
+ *
+ * Ejecución: node tests/run_tests.js
+ */
+
+const assert = require('node:assert/strict');
+const { validarDatosUsuario } = require('../utils/validacionesUsuario');
+
+const TARIFA_MULTA_POR_DIA = 1000;
+
+// --- FUNCIONES DE REGLAS DE NEGOCIO BAJO PRUEBA (Extraídas de los controladores) ---
+
+// 1. Cálculo de días de retraso y multa (prestamos.controller.js)
+function calcularMultaDevolucion(fechaEsperadaStr, fechaRealStr) {
+    const fechaEsperada = new Date(fechaEsperadaStr);
+    const fechaDevolucion = new Date(fechaRealStr);
+    const diffMs = fechaDevolucion.setHours(0, 0, 0, 0) - fechaEsperada.setHours(0, 0, 0, 0);
+    const diasRetraso = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+    const montoMulta = diasRetraso * TARIFA_MULTA_POR_DIA;
+    return { diasRetraso, montoMulta };
+}
+
+// 2. Normalización y ajuste consistente de copias (libros.controller.js - Fix DEF-003)
+function ajustarCopiasLibro(copiasTotalesInput, copiasDisponiblesInput, actualTotales = 1, actualDisponibles = 1) {
+    const totalCopias = copiasTotalesInput !== undefined ? parseInt(copiasTotalesInput, 10) : actualTotales;
+    let disponibles = copiasDisponiblesInput !== undefined ? parseInt(copiasDisponiblesInput, 10) : actualDisponibles;
+    if (disponibles > totalCopias) disponibles = totalCopias;
+    return { totalCopias, disponibles };
+}
+
+// 3. Validación de reglas para autorizar préstamo (prestamos.controller.js - RF-12)
+function validarAutorizacionPrestamo({ estadoUsuario, tieneMultasPendientes, copiasDisponibles }) {
+    if (estadoUsuario !== 'Activo') {
+        return { autorizado: false, codigo: 400, motivo: 'Usuario no activo' };
+    }
+    if (tieneMultasPendientes) {
+        return { autorizado: false, codigo: 400, motivo: 'Usuario con multas pendientes' };
+    }
+    if (copiasDisponibles <= 0) {
+        return { autorizado: false, codigo: 400, motivo: 'Sin copias disponibles' };
+    }
+    return { autorizado: true, codigo: 201, copiasRestantes: copiasDisponibles - 1 };
+}
+
+// 4. Validación de estado de multa permitido (prestamos.controller.js - CP-003)
+function validarEstadoMulta(nuevoEstado) {
+    return ['Pagada', 'Condonada', 'Pendiente'].includes(nuevoEstado);
+}
+
+// 5. Protección contra eliminación del último administrador (admins.controller.js - RF-03 / CP-010)
+function puedeEliminarAdmin(totalAdminsActuales) {
+    return totalAdminsActuales > 1;
+}
+
+// --- EJECUCIÓN DE CASOS DE PRUEBA AUTOMATIZADOS ---
+
+const casos = [
+    {
+        id: 'UT-001 (CP-008)',
+        descripcion: 'Devolución a tiempo o anticipada genera 0 días de retraso y $0 de multa',
+        fn: () => {
+            const res = calcularMultaDevolucion('2026-11-25', '2026-11-22');
+            assert.equal(res.diasRetraso, 0);
+            assert.equal(res.montoMulta, 0);
+        }
+    },
+    {
+        id: 'UT-002 (CP-013)',
+        descripcion: 'Devolución con 5 días de retraso calcula exactamente $5,000 COP de multa',
+        fn: () => {
+            const res = calcularMultaDevolucion('2026-11-10', '2026-11-15');
+            assert.equal(res.diasRetraso, 5);
+            assert.equal(res.montoMulta, 5000);
+        }
+    },
+    {
+        id: 'UT-003 (CP-004 / DEF-003)',
+        descripcion: 'Al reducir copias_totales por debajo de copias_disponibles, disponibles se ajusta al nuevo tope',
+        fn: () => {
+            const res = ajustarCopiasLibro(3, undefined, 5, 5);
+            assert.equal(res.totalCopias, 3);
+            assert.equal(res.disponibles, 3);
+        }
+    },
+    {
+        id: 'UT-004 (CP-008)',
+        descripcion: 'Préstamo válido con usuario Activo, sin multas y stock > 0 autoriza y descuenta 1 copia',
+        fn: () => {
+            const res = validarAutorizacionPrestamo({
+                estadoUsuario: 'Activo',
+                tieneMultasPendientes: false,
+                copiasDisponibles: 5
+            });
+            assert.equal(res.autorizado, true);
+            assert.equal(res.copiasRestantes, 4);
+        }
+    },
+    {
+        id: 'UT-005 (CP-004)',
+        descripcion: 'Préstamo sobre libro agotado (copiasDisponibles = 0) es rechazado con código 400',
+        fn: () => {
+            const res = validarAutorizacionPrestamo({
+                estadoUsuario: 'Activo',
+                tieneMultasPendientes: false,
+                copiasDisponibles: 0
+            });
+            assert.equal(res.autorizado, false);
+            assert.equal(res.codigo, 400);
+        }
+    },
+    {
+        id: 'UT-006 (CP-013)',
+        descripcion: 'Préstamo de usuario con multa Pendiente o estado Suspendido es rechazado con código 400',
+        fn: () => {
+            const moroso = validarAutorizacionPrestamo({
+                estadoUsuario: 'Activo',
+                tieneMultasPendientes: true,
+                copiasDisponibles: 4
+            });
+            const suspendido = validarAutorizacionPrestamo({
+                estadoUsuario: 'Suspendido',
+                tieneMultasPendientes: false,
+                copiasDisponibles: 4
+            });
+            assert.equal(moroso.autorizado, false);
+            assert.equal(suspendido.autorizado, false);
+        }
+    },
+    {
+        id: 'UT-007 (CP-003)',
+        descripcion: 'Validación de estados de multa acepta solo Pagada, Condonada o Pendiente',
+        fn: () => {
+            assert.equal(validarEstadoMulta('Pagada'), true);
+            assert.equal(validarEstadoMulta('Condonada'), true);
+            assert.equal(validarEstadoMulta('Anulada_Invalida'), false);
+        }
+    },
+    {
+        id: 'UT-008 (CP-010)',
+        descripcion: 'Regla de seguridad impide eliminar al último administrador del sistema (count <= 1)',
+        fn: () => {
+            assert.equal(puedeEliminarAdmin(1), false);
+            assert.equal(puedeEliminarAdmin(2), true);
+        }
+    },
+    {
+        id: 'UT-009 (RF-08 / DEF-005)',
+        descripcion: 'Rechaza documento de identidad con 1 solo dígito o menos de 7 caracteres',
+        fn: () => {
+            const unDigito = validarDatosUsuario({
+                documento_identidad: '1',
+                nombre: 'Carlos',
+                apellido: 'Gómez',
+                email: 'carlos@universidad.edu',
+                telefono: '3001234567'
+            });
+            const seisChars = validarDatosUsuario({
+                documento_identidad: 'ABC123',
+                nombre: 'Carlos',
+                apellido: 'Gómez',
+                email: 'carlos@universidad.edu',
+                telefono: '3001234567'
+            });
+            assert.equal(unDigito.valido, false);
+            assert.equal(seisChars.valido, false);
+        }
+    },
+    {
+        id: 'UT-010 (RF-08 / DEF-005)',
+        descripcion: 'Rechaza documento de identidad con símbolos o espacios (solo alfanumérico)',
+        fn: () => {
+            const conGuion = validarDatosUsuario({
+                documento_identidad: '1020-3040',
+                nombre: 'Carlos',
+                apellido: 'Gómez',
+                email: 'carlos@universidad.edu',
+                telefono: '3001234567'
+            });
+            const conEspacio = validarDatosUsuario({
+                documento_identidad: 'AB 12345',
+                nombre: 'Carlos',
+                apellido: 'Gómez',
+                email: 'carlos@universidad.edu',
+                telefono: '3001234567'
+            });
+            assert.equal(conGuion.valido, false);
+            assert.equal(conEspacio.valido, false);
+        }
+    },
+    {
+        id: 'UT-011 (RF-08 / DEF-005)',
+        descripcion: 'Acepta documento de identidad alfanumérico con mínimo 7 caracteres',
+        fn: () => {
+            const sieteNumerico = validarDatosUsuario({
+                documento_identidad: '1020304',
+                nombre: 'Carlos',
+                apellido: 'Gómez',
+                email: 'carlos@universidad.edu',
+                telefono: '30012345'
+            });
+            const sieteAlfanum = validarDatosUsuario({
+                documento_identidad: 'AB12345',
+                nombre: 'María',
+                apellido: 'Fernández',
+                email: 'maria@universidad.edu',
+                telefono: '3109876543'
+            });
+            assert.equal(sieteNumerico.valido, true);
+            assert.equal(sieteAlfanum.valido, true);
+        }
+    },
+    {
+        id: 'UT-012 (RF-08 / DEF-005)',
+        descripcion: 'Rechaza número de celular con menos de 8 dígitos o caracteres no numéricos',
+        fn: () => {
+            const sieteDigitos = validarDatosUsuario({
+                documento_identidad: '10203040',
+                nombre: 'Carlos',
+                apellido: 'Gómez',
+                email: 'carlos@universidad.edu',
+                telefono: '3001234'
+            });
+            const conLetras = validarDatosUsuario({
+                documento_identidad: '10203040',
+                nombre: 'Carlos',
+                apellido: 'Gómez',
+                email: 'carlos@universidad.edu',
+                telefono: '3001234A'
+            });
+            assert.equal(sieteDigitos.valido, false);
+            assert.equal(conLetras.valido, false);
+        }
+    },
+    {
+        id: 'UT-013 (RF-08 / DEF-005)',
+        descripcion: 'Acepta número de celular con mínimo 8 dígitos o vacío cuando es opcional',
+        fn: () => {
+            const ochoDigitos = validarDatosUsuario({
+                documento_identidad: '10203040',
+                nombre: 'Carlos',
+                apellido: 'Gómez',
+                email: 'carlos@universidad.edu',
+                telefono: '30012345'
+            });
+            const sinTelefono = validarDatosUsuario({
+                documento_identidad: 'CC10203040',
+                nombre: 'Carlos',
+                apellido: 'Gómez',
+                email: 'carlos@universidad.edu',
+                telefono: ''
+            });
+            assert.equal(ochoDigitos.valido, true);
+            assert.equal(ochoDigitos.datos.telefono, '30012345');
+            assert.equal(sinTelefono.valido, true);
+            assert.equal(sinTelefono.datos.telefono, null);
+        }
+    }
+];
+
+console.log('======================================================================');
+console.log(' EJECUCIÓN DE PRUEBAS AUTOMATIZADAS - ACADEMIC LIBRARY (v2.0.0)');
+console.log('======================================================================\n');
+
+let aprobados = 0;
+let fallidos = 0;
+
+for (const caso of casos) {
+    try {
+        caso.fn();
+        console.log(`✅ [APROBADO] ${caso.id}: ${caso.descripcion}`);
+        aprobados++;
+    } catch (err) {
+        console.error(`❌ [FALLIDO]  ${caso.id}: ${caso.descripcion}`);
+        console.error(`   Detalle: ${err.message}`);
+        fallidos++;
+    }
+}
+
+console.log('\n----------------------------------------------------------------------');
+console.log(`RESUMEN DE EJECUCIÓN: ${aprobados}/${casos.length} casos aprobados (${((aprobados / casos.length) * 100).toFixed(1)}%)`);
+console.log('----------------------------------------------------------------------');
+
+if (fallidos > 0) {
+    process.exit(1);
+}

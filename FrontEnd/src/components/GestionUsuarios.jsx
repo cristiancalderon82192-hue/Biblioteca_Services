@@ -48,8 +48,26 @@ const GestionUsuarios = () => {
         setNuevoUsuario({ ...nuevoUsuario, [e.target.name]: e.target.value });
     };
 
+    const validarFormularioUsuario = (datos) => {
+        const doc = (datos.documento_identidad || '').trim();
+        const tel = (datos.telefono || '').trim();
+
+        if (!/^[A-Za-z0-9]{7,20}$/.test(doc)) {
+            notificar('error', 'El documento de identidad debe ser alfanumérico y tener mínimo 7 caracteres (máximo 20).');
+            return false;
+        }
+
+        if (tel !== '' && !/^\d{8,20}$/.test(tel)) {
+            notificar('error', 'El número de celular debe contener solo números y tener mínimo 8 dígitos.');
+            return false;
+        }
+
+        return true;
+    };
+
     const handleRegistrar = async (e) => {
         e.preventDefault();
+        if (!validarFormularioUsuario(nuevoUsuario)) return;
         try {
             const res = await api.post('/api/usuarios', nuevoUsuario);
             notificar('success', res.data.mensaje || 'Usuario registrado exitosamente.');
@@ -71,6 +89,7 @@ const GestionUsuarios = () => {
 
     const handleGuardarEdicion = async (e) => {
         e.preventDefault();
+        if (!validarFormularioUsuario(usuarioEditando)) return;
         try {
             const res = await api.put(`/api/usuarios/${usuarioEditando.id_usuario}`, usuarioEditando);
             notificar('success', res.data.mensaje || 'Usuario actualizado correctamente.');
@@ -284,7 +303,11 @@ const GestionUsuarios = () => {
                                         name="documento_identidad"
                                         value={nuevoUsuario.documento_identidad}
                                         onChange={handleNuevoChange}
-                                        placeholder="Ej: 10203040"
+                                        placeholder="Ej: 10203040 o AB12345"
+                                        minLength={7}
+                                        maxLength={20}
+                                        pattern="[A-Za-z0-9]{7,20}"
+                                        title="Mínimo 7 caracteres alfanuméricos (solo letras y números)"
                                         required
                                         className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm"
                                     />
@@ -340,13 +363,17 @@ const GestionUsuarios = () => {
                                     />
                                 </div>
                                 <div className="space-y-1">
-                                    <label className="text-xs font-semibold text-slate-700 uppercase">Teléfono</label>
+                                    <label className="text-xs font-semibold text-slate-700 uppercase">Teléfono / Celular</label>
                                     <input
                                         type="text"
                                         name="telefono"
                                         value={nuevoUsuario.telefono}
                                         onChange={handleNuevoChange}
-                                        placeholder="Ej: 3001234567"
+                                        placeholder="Ej: 3001234567 (mín. 8 dígitos)"
+                                        minLength={8}
+                                        maxLength={20}
+                                        pattern="[0-9]{8,20}"
+                                        title="Mínimo 8 dígitos numéricos"
                                         className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm"
                                     />
                                 </div>
@@ -390,6 +417,10 @@ const GestionUsuarios = () => {
                                         type="text"
                                         value={usuarioEditando.documento_identidad}
                                         onChange={(e) => setUsuarioEditando({ ...usuarioEditando, documento_identidad: e.target.value })}
+                                        minLength={7}
+                                        maxLength={20}
+                                        pattern="[A-Za-z0-9]{7,20}"
+                                        title="Mínimo 7 caracteres alfanuméricos (solo letras y números)"
                                         required
                                         className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm"
                                     />
@@ -437,11 +468,15 @@ const GestionUsuarios = () => {
                                     />
                                 </div>
                                 <div className="space-y-1">
-                                    <label className="text-xs font-semibold text-slate-700 uppercase">Teléfono</label>
+                                    <label className="text-xs font-semibold text-slate-700 uppercase">Teléfono / Celular</label>
                                     <input
                                         type="text"
                                         value={usuarioEditando.telefono || ''}
                                         onChange={(e) => setUsuarioEditando({ ...usuarioEditando, telefono: e.target.value })}
+                                        minLength={8}
+                                        maxLength={20}
+                                        pattern="[0-9]{8,20}"
+                                        title="Mínimo 8 dígitos numéricos"
                                         className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm"
                                     />
                                 </div>
