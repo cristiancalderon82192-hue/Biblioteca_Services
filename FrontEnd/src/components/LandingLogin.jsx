@@ -1,27 +1,13 @@
 import { useState, useEffect } from 'react';
 import api from '../api/config';
 
-const REGEX_PASSWORD_ALFANUMERICA = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9]{6,50}$/;
-
 const LandingLogin = ({ onLoginSuccess, onExplorarPublico }) => {
-    const [modoAuth, setModoAuth] = useState('login'); // 'login' | 'register'
     const [email, setEmail] = useState('admin@universidad.edu');
     const [password, setPassword] = useState('admin123');
     const [mostrarPassword, setMostrarPassword] = useState(false);
     const [recordarme, setRecordarme] = useState(true);
     const [cargando, setCargando] = useState(false);
     const [errorMsg, setErrorMsg] = useState('');
-
-    // Campos de registro
-    const [registro, setRegistro] = useState({
-        nombre: '',
-        apellido: '',
-        email: '',
-        password: '',
-        confirmarPassword: '',
-        cargo: 'Bibliotecario'
-    });
-    const [mostrarPasswordReg, setMostrarPasswordReg] = useState(false);
 
     // Búsqueda rápida de disponibilidad en la landing (modo visitante/comunidad)
     const [busquedaLibro, setBusquedaLibro] = useState('');
@@ -64,63 +50,6 @@ const LandingLogin = ({ onLoginSuccess, onExplorarPublico }) => {
             setCargando(false);
         }
     };
-
-    const validarPasswordAlfanumerica = (pass) => {
-        if (!pass || pass.length < 6 || pass.length > 50) {
-            return 'La contraseña debe tener entre 6 y 50 caracteres alfanuméricos.';
-        }
-        if (!/^[A-Za-z0-9]+$/.test(pass)) {
-            return 'La contraseña debe ser alfanumérica (solo letras y números, sin espacios ni símbolos).';
-        }
-        if (!/[A-Za-z]/.test(pass) || !/\d/.test(pass)) {
-            return 'La contraseña alfanumérica debe incluir al menos una letra y al menos un número.';
-        }
-        return null;
-    };
-
-    const handleRegister = async (e) => {
-        e.preventDefault();
-        setErrorMsg('');
-
-        const errorPass = validarPasswordAlfanumerica(registro.password);
-        if (errorPass) {
-            setErrorMsg(errorPass);
-            return;
-        }
-
-        if (registro.password !== registro.confirmarPassword) {
-            setErrorMsg('Las contraseñas no coinciden.');
-            return;
-        }
-
-        setCargando(true);
-        try {
-            const res = await api.post('/api/auth/register', {
-                nombre: registro.nombre,
-                apellido: registro.apellido,
-                email: registro.email,
-                password: registro.password,
-                cargo: registro.cargo
-            });
-
-            if (recordarme) {
-                localStorage.setItem('biblioteca_usuario', JSON.stringify(res.data.usuario));
-                localStorage.setItem('biblioteca_token', res.data.token);
-            }
-
-            onLoginSuccess(res.data.usuario);
-        } catch (error) {
-            setErrorMsg(error.response?.data?.error || 'No se pudo completar el registro.');
-        } finally {
-            setCargando(false);
-        }
-    };
-
-    const regPass = registro.password || '';
-    const regPassMinLen = regPass.length >= 6;
-    const regPassSoloAlfanum = regPass.length > 0 && /^[A-Za-z0-9]+$/.test(regPass);
-    const regPassLetraYNumero = /[A-Za-z]/.test(regPass) && /\d/.test(regPass);
-    const regPassValida = REGEX_PASSWORD_ALFANUMERICA.test(regPass);
 
     // Búsqueda en vivo de disponibilidad para la comunidad
     const handleBusquedaRapida = (e) => {
@@ -285,51 +214,19 @@ const LandingLogin = ({ onLoginSuccess, onExplorarPublico }) => {
                         {/* Card Glassmorphism */}
                         <div className="relative bg-slate-900/90 border border-slate-800 rounded-3xl p-8 sm:p-10 shadow-2xl backdrop-blur-2xl">
                             
-                            {/* Encabezado del Login / Registro */}
-                            <div className="flex items-center justify-between mb-5">
+                            {/* Encabezado del Login */}
+                            <div className="flex items-center justify-between mb-6">
                                 <div>
                                     <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 mb-2">
                                         <span>👑</span>
-                                        <span>{modoAuth === 'login' ? 'Acceso Exclusivo Administrador' : 'Registro de Nueva Cuenta'}</span>
+                                        <span>Acceso Exclusivo Administrador</span>
                                     </div>
-                                    <h2 className="text-2xl font-bold text-white font-heading">
-                                        {modoAuth === 'login' ? 'Panel de Control' : 'Crear Cuenta'}
-                                    </h2>
-                                    <p className="text-xs text-slate-400 mt-0.5">
-                                        {modoAuth === 'login'
-                                            ? 'Accede para administrar libros, usuarios y préstamos'
-                                            : 'Regístrate con una contraseña alfanumérica segura'}
-                                    </p>
+                                    <h2 className="text-2xl font-bold text-white font-heading">Panel de Control</h2>
+                                    <p className="text-xs text-slate-400 mt-0.5">Accede para administrar libros, usuarios y préstamos</p>
                                 </div>
                                 <div className="w-12 h-12 rounded-2xl bg-indigo-600/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 shadow-inner">
                                     <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
                                 </div>
-                            </div>
-
-                            {/* Selector Iniciar Sesión / Registrarse */}
-                            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950 border border-slate-800 mb-5">
-                                <button
-                                    type="button"
-                                    onClick={() => { setModoAuth('login'); setErrorMsg(''); }}
-                                    className={`py-2 rounded-lg text-xs font-bold transition-all ${
-                                        modoAuth === 'login'
-                                            ? 'bg-indigo-600 text-white shadow-md'
-                                            : 'text-slate-400 hover:text-slate-200'
-                                    }`}
-                                >
-                                    Iniciar Sesión
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => { setModoAuth('register'); setErrorMsg(''); }}
-                                    className={`py-2 rounded-lg text-xs font-bold transition-all ${
-                                        modoAuth === 'register'
-                                            ? 'bg-indigo-600 text-white shadow-md'
-                                            : 'text-slate-400 hover:text-slate-200'
-                                    }`}
-                                >
-                                    Registrarse
-                                </button>
                             </div>
 
                             {/* Alerta de Error */}
@@ -340,8 +237,7 @@ const LandingLogin = ({ onLoginSuccess, onExplorarPublico }) => {
                                 </div>
                             )}
 
-                            {modoAuth === 'login' ? (
-                            /* Formulario Login */
+                            {/* Formulario */}
                             <form onSubmit={handleLogin} className="space-y-4">
                                 <div className="space-y-1.5">
                                     <div className="flex items-center justify-between">
@@ -423,130 +319,7 @@ const LandingLogin = ({ onLoginSuccess, onExplorarPublico }) => {
                                         </>
                                     )}
                                 </button>
-
-                                <p className="text-center text-xs text-slate-400 pt-1">
-                                    ¿Eres nuevo en el equipo?{' '}
-                                    <button
-                                        type="button"
-                                        onClick={() => { setModoAuth('register'); setErrorMsg(''); }}
-                                        className="text-indigo-400 hover:text-indigo-300 font-semibold underline"
-                                    >
-                                        Regístrate aquí (clave alfanumérica)
-                                    </button>
-                                </p>
                             </form>
-                            ) : (
-                            /* Formulario Registro con Contraseña Alfanumérica */
-                            <form onSubmit={handleRegister} className="space-y-3.5">
-                                <div className="grid grid-cols-2 gap-3">
-                                    <div className="space-y-1">
-                                        <label className="text-xs font-semibold text-slate-300">Nombres *</label>
-                                        <input
-                                            type="text"
-                                            value={registro.nombre}
-                                            onChange={(e) => setRegistro({ ...registro, nombre: e.target.value })}
-                                            placeholder="Ej: Laura"
-                                            required
-                                            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:border-indigo-500 outline-none"
-                                        />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <label className="text-xs font-semibold text-slate-300">Apellidos *</label>
-                                        <input
-                                            type="text"
-                                            value={registro.apellido}
-                                            onChange={(e) => setRegistro({ ...registro, apellido: e.target.value })}
-                                            placeholder="Ej: Gómez"
-                                            required
-                                            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:border-indigo-500 outline-none"
-                                        />
-                                    </div>
-                                </div>
-
-                                <div className="space-y-1">
-                                    <label className="text-xs font-semibold text-slate-300">Correo Institucional *</label>
-                                    <input
-                                        type="email"
-                                        value={registro.email}
-                                        onChange={(e) => setRegistro({ ...registro, email: e.target.value })}
-                                        placeholder="laura.gomez@universidad.edu"
-                                        required
-                                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:border-indigo-500 outline-none"
-                                    />
-                                </div>
-
-                                <div className="space-y-1">
-                                    <label className="text-xs font-semibold text-slate-300">Cargo *</label>
-                                    <select
-                                        value={registro.cargo}
-                                        onChange={(e) => setRegistro({ ...registro, cargo: e.target.value })}
-                                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:border-indigo-500 outline-none"
-                                    >
-                                        <option value="Bibliotecario">Bibliotecario</option>
-                                        <option value="Auxiliar de Préstamos">Auxiliar de Préstamos</option>
-                                        <option value="Catalogador">Catalogador</option>
-                                        <option value="Administrador General">Administrador General</option>
-                                    </select>
-                                </div>
-
-                                <div className="space-y-1">
-                                    <label className="text-xs font-semibold text-slate-300">Contraseña Alfanumérica *</label>
-                                    <div className="relative">
-                                        <input
-                                            type={mostrarPasswordReg ? 'text' : 'password'}
-                                            value={registro.password}
-                                            onChange={(e) => setRegistro({ ...registro, password: e.target.value })}
-                                            placeholder="Ej: Biblio2026"
-                                            minLength={6}
-                                            maxLength={50}
-                                            pattern="(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9]{6,50}"
-                                            title="Solo letras y números, mínimo 6 caracteres, incluyendo al menos una letra y un número"
-                                            required
-                                            className="w-full px-3 py-2 pr-10 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:border-indigo-500 outline-none"
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={() => setMostrarPasswordReg(!mostrarPasswordReg)}
-                                            className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 hover:text-slate-300"
-                                        >
-                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-                                        </button>
-                                    </div>
-                                    {/* Reglas en vivo */}
-                                    <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5 text-[11px] space-y-1">
-                                        <p className={regPassMinLen ? 'text-emerald-400' : 'text-slate-400'}>
-                                            {regPassMinLen ? '✓' : '○'} Mínimo 6 caracteres
-                                        </p>
-                                        <p className={regPassSoloAlfanum ? 'text-emerald-400' : 'text-slate-400'}>
-                                            {regPassSoloAlfanum ? '✓' : '○'} Solo letras y números (sin espacios ni símbolos)
-                                        </p>
-                                        <p className={regPassLetraYNumero ? 'text-emerald-400' : 'text-slate-400'}>
-                                            {regPassLetraYNumero ? '✓' : '○'} Incluye al menos una letra y un número
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div className="space-y-1">
-                                    <label className="text-xs font-semibold text-slate-300">Confirmar Contraseña *</label>
-                                    <input
-                                        type={mostrarPasswordReg ? 'text' : 'password'}
-                                        value={registro.confirmarPassword}
-                                        onChange={(e) => setRegistro({ ...registro, confirmarPassword: e.target.value })}
-                                        placeholder="Repite la contraseña alfanumérica"
-                                        required
-                                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:border-indigo-500 outline-none"
-                                    />
-                                </div>
-
-                                <button
-                                    type="submit"
-                                    disabled={cargando || !regPassValida}
-                                    className="w-full mt-2 py-3 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm rounded-xl shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                                >
-                                    {cargando ? 'Registrando...' : 'Crear Cuenta e Ingresar'}
-                                </button>
-                            </form>
-                            )}
 
                             {/* Badge de Seguridad */}
                             <div className="mt-6 pt-5 border-t border-slate-800/80 flex items-center justify-center gap-2 text-[11px] text-slate-500">
