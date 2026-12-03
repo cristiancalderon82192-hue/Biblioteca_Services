@@ -258,7 +258,7 @@ const PrestamosVencidos = () => {
             )}
 
             {/* Cabecera y Tarjetas KPI */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
                 <div className="bg-gradient-to-br from-rose-500 to-rose-600 p-6 rounded-2xl text-white shadow-lg shadow-rose-500/20">
                     <div className="flex justify-between items-start">
                         <div>
@@ -303,7 +303,7 @@ const PrestamosVencidos = () => {
 
             {/* Selector de Vista + Acciones de Reporte */}
             <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <button
                         onClick={() => setVistaActiva('gestion')}
                         className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
@@ -327,7 +327,7 @@ const PrestamosVencidos = () => {
                     </button>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <button
                         onClick={handleExportarCSV}
                         className="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
@@ -509,7 +509,7 @@ const PrestamosVencidos = () => {
                 /* VISTA 2: REPORTE DETALLADO DE VENCIDOS (PERSONA + LIBRO EN MORA + PUNTUALIDAD) */
                 <div className="space-y-6">
                     {/* Tarjetas de resumen del reporte */}
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
                         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
                             <p className="text-xs font-semibold text-slate-500 uppercase">Personas en Mora Activa</p>
                             <p className="text-2xl font-extrabold text-rose-600 mt-1">{reporteData.resumen?.personasEnMoraActiva || 0}</p>
@@ -564,7 +564,7 @@ const PrestamosVencidos = () => {
                                         {detalleReporteFiltrado.map((item) => (
                                             <tr key={item.id_prestamo} className="hover:bg-slate-50/80 transition-colors">
                                                 <td className="py-4 px-5 align-top">
-                                                    <div className="flex items-center gap-2">
+                                                    <div className="flex flex-wrap items-center gap-2">
                                                         <span className="font-bold text-slate-800">{item.usuario_nombre}</span>
                                                         <span className="text-[11px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold border border-indigo-100">
                                                             {item.usuario_tipo}

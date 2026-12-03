@@ -1,3 +1,25 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    overflow-x: hidden;
+    max-width: 100%;
+  }
+
+  /* Smartwatches y pantallas ultra compactas (<= 300px) */
+  @media (max-width: 300px) {
+    html {
+      font-size: 12px;
+    }
+  }
+
+  /* Smart TVs, monitores 4K y pantallas de gran formato (>= 1920px) */
+  @media (min-width: 1920px) {
+    html {
+      font-size: 18px;
+    }
+  }
+}

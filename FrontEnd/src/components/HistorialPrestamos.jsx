@@ -51,14 +51,14 @@ const HistorialPrestamos = () => {
         <div className="w-full space-y-6">
             
             {/* Cabecera */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div>
-                    <h2 className="text-2xl font-bold text-slate-800">Historial General de Préstamos</h2>
-                    <p className="text-slate-500 text-sm mt-1">Auditoría completa de todos los préstamos, entregas, retrasos y multas registradas.</p>
+                    <h2 className="text-xl sm:text-2xl font-bold text-slate-800">Historial General de Préstamos</h2>
+                    <p className="text-slate-500 text-xs sm:text-sm mt-1">Auditoría completa de todos los préstamos, entregas, retrasos y multas registradas.</p>
                 </div>
 
                 {/* Métricas rápidas */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <span className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
                         Total: {historial.length}
                     </span>
@@ -76,7 +76,7 @@ const HistorialPrestamos = () => {
 
             {/* Panel de Filtros */}
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-                <form onSubmit={handleBuscar} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                <form onSubmit={handleBuscar} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 items-end">
                     
                     {/* Búsqueda de texto */}
                     <div className="space-y-1">

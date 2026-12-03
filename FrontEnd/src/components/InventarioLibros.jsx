@@ -123,14 +123,14 @@ const InventarioLibros = ({ onSolicitarPrestamo, esVisitante = false }) => {
         <div className="w-full space-y-6">
             
             {/* Header del inventario y métricas rápidas de disponibilidad */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div>
-                    <h2 className="text-2xl font-bold text-slate-800">Catálogo e Inventario de Libros</h2>
-                    <p className="text-slate-500 text-sm mt-1">Consulta la disponibilidad en tiempo real de todos los títulos registrados.</p>
+                    <h2 className="text-xl sm:text-2xl font-bold text-slate-800">Catálogo e Inventario de Libros</h2>
+                    <p className="text-slate-500 text-xs sm:text-sm mt-1">Consulta la disponibilidad en tiempo real de todos los títulos registrados.</p>
                 </div>
                 
                 {/* Resumen de disponibilidad */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
                     <button 
                         onClick={() => setFiltroDisponibilidad('todos')}
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
@@ -213,7 +213,7 @@ const InventarioLibros = ({ onSolicitarPrestamo, esVisitante = false }) => {
                     <button onClick={() => { setSearchTerm(''); setFiltroDisponibilidad('todos'); }} className="mt-4 px-4 py-2 bg-indigo-50 text-indigo-600 rounded-lg font-medium hover:bg-indigo-100 transition-colors">Limpiar filtros</button>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4 sm:gap-6">
                     {librosFiltrados.map(libro => {
                         const disponibles = libro.copias_disponibles ?? 0;
                         const totales = libro.copias_totales ?? 1;

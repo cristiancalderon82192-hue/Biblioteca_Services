@@ -28,8 +28,8 @@ const ComprobanteModal = ({ comprobante, onClose }) => {
     };
 
     return (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto print:bg-white print:p-0">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200 print:shadow-none print:border-slate-400">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto print:bg-white print:p-0">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto border border-slate-200 print:max-h-none print:shadow-none print:border-slate-400">
                 <div className={`bg-gradient-to-r ${coloresTipo[tipo] || coloresTipo.PRESTAMO} px-6 py-5 text-white flex justify-between items-start print:bg-slate-900 print:text-black`}>
                     <div>
                         <p className="text-[11px] uppercase tracking-widest opacity-85 font-semibold">Academic Library · Sistema Institucional</p>

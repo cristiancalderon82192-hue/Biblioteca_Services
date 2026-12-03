@@ -298,8 +298,8 @@ const GestionAdmins = ({ adminLogueado }) => {
 
             {/* Modal: Crear Nuevo Administrador */}
             {mostrarModalNuevo && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
+                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[92vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
                         <div className="bg-gradient-to-r from-blue-600 to-indigo-700 px-6 py-4 text-white flex justify-between items-center">
                             <div>
                                 <h3 className="text-xl font-bold font-heading">Crear Nuevo Administrador</h3>
@@ -438,8 +438,8 @@ const GestionAdmins = ({ adminLogueado }) => {
 
             {/* Modal: Editar Administrador */}
             {adminEditando && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
+                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[92vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
                         <div className="bg-gradient-to-r from-blue-600 to-indigo-700 px-6 py-4 text-white flex justify-between items-center">
                             <h3 className="text-xl font-bold font-heading">Editar Administrador</h3>
                             <button onClick={() => setAdminEditando(null)} className="hover:bg-white/20 p-1 rounded-full transition-colors">

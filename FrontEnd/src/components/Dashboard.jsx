@@ -44,19 +44,19 @@ const Dashboard = ({ onNavigate, esVisitante = false }) => {
         <div className="w-full space-y-8 animate-in fade-in duration-500">
             
             {/* Sección de Bienvenida Hero */}
-            <div className="bg-white rounded-3xl p-8 shadow-sm border border-slate-100 flex flex-col md:flex-row items-center gap-8">
-                <div className="flex-1 space-y-4">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full text-xs font-semibold">
-                        <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
-                        Sistema de Gestión de Biblioteca Institucional
+            <div className="bg-white rounded-3xl p-4 sm:p-6 lg:p-8 shadow-sm border border-slate-100 flex flex-col md:flex-row items-center gap-6 lg:gap-8">
+                <div className="flex-1 space-y-3 sm:space-y-4 min-w-0">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full text-[11px] sm:text-xs font-semibold max-w-full">
+                        <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse flex-shrink-0"></span>
+                        <span className="truncate">Sistema de Gestión de Biblioteca Institucional</span>
                     </div>
-                    <h2 className="text-4xl font-extrabold text-slate-800 leading-tight">
+                    <h2 className="text-xl xs:text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-800 leading-tight">
                         Bienvenido a <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">Academic Library</span>
                     </h2>
-                    <p className="text-slate-500 text-base leading-relaxed">
+                    <p className="text-slate-500 text-sm sm:text-base leading-relaxed">
                         Control integral de inventario, usuarios institucionales, préstamos, disponibilidad en tiempo real, alertas de vencimientos y cálculo automático de multas.
                     </p>
-                    <div className="flex flex-wrap gap-3 pt-2">
+                    <div className="flex flex-wrap gap-2.5 sm:gap-3 pt-2">
                         {onNavigate && (
                             <>
                                 {!esVisitante && (
@@ -80,9 +80,9 @@ const Dashboard = ({ onNavigate, esVisitante = false }) => {
                     </div>
                 </div>
                 
-                <div className="w-full md:w-1/3 flex justify-center">
-                    <div className="w-48 h-48 bg-gradient-to-tr from-indigo-100 to-blue-50 rounded-full flex items-center justify-center p-8 relative shadow-inner">
-                        <svg className="w-28 h-28 text-indigo-600 drop-shadow-xl" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="hidden md:flex w-full md:w-1/3 justify-center">
+                    <div className="w-40 h-40 lg:w-48 lg:h-48 bg-gradient-to-tr from-indigo-100 to-blue-50 rounded-full flex items-center justify-center p-8 relative shadow-inner">
+                        <svg className="w-24 h-24 lg:w-28 lg:h-28 text-indigo-600 drop-shadow-xl" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                         </svg>
                     </div>
@@ -90,7 +90,7 @@ const Dashboard = ({ onNavigate, esVisitante = false }) => {
             </div>
 
             {/* Tarjetas de Métricas en Tiempo Real */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
                 
                 {/* Libros & Copias */}
                 <div 
@@ -226,7 +226,8 @@ const Dashboard = ({ onNavigate, esVisitante = false }) => {
                         </div>
 
                         {/* Barras por Mes */}
-                        <div className="flex items-end gap-3 h-28 pt-2 border-b border-slate-100 pb-2">
+                        <div className="overflow-x-auto">
+                        <div className="flex items-end gap-3 h-28 pt-2 border-b border-slate-100 pb-2 min-w-[240px]">
                             {(metricas.analitica.prestamosPorMes || []).length === 0 ? (
                                 <p className="text-xs text-slate-400 my-auto mx-auto">Aún no hay movimientos en los últimos 6 meses.</p>
                             ) : (
@@ -246,9 +247,10 @@ const Dashboard = ({ onNavigate, esVisitante = false }) => {
                                 })()
                             )}
                         </div>
+                        </div>
 
                         {/* Resumen de Cumplimiento + Categorías */}
-                        <div className="grid grid-cols-3 gap-3 text-center">
+                        <div className="grid grid-cols-1 xs:grid-cols-3 gap-2.5 sm:gap-3 text-center">
                             <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-100">
                                 <p className="text-lg font-extrabold text-emerald-700">{metricas.analitica.cumplimiento?.a_tiempo || 0}</p>
                                 <p className="text-[11px] font-semibold text-emerald-600">A tiempo</p>
@@ -276,8 +278,8 @@ const Dashboard = ({ onNavigate, esVisitante = false }) => {
 
             {/* Carrusel de Imágenes */}
             <div>
-                <h3 className="text-xl font-bold text-slate-800 mb-4 px-1">Colección y Espacios Institucionales</h3>
-                <div className="relative w-full h-[360px] rounded-3xl overflow-hidden shadow-xl group">
+                <h3 className="text-lg sm:text-xl font-bold text-slate-800 mb-3 sm:mb-4 px-1">Colección y Espacios Institucionales</h3>
+                <div className="relative w-full h-48 sm:h-72 lg:h-[360px] 2xl:h-[440px] rounded-2xl sm:rounded-3xl overflow-hidden shadow-xl group">
                     <div 
                         className="w-full h-full flex transition-transform duration-700 ease-out" 
                         style={{ transform: `translateX(-${currentIndex * 100}%)` }}

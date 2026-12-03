@@ -44,13 +44,13 @@ const FormularioLibro = () => {
     };
 
     return (
-        <div className="w-full max-w-2xl bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100">
-            <div className="bg-gradient-to-r from-blue-600 to-indigo-700 px-8 py-6 text-white">
-                <h2 className="text-3xl font-bold tracking-tight">Registrar Nuevo Libro</h2>
-                <p className="mt-2 text-blue-100 text-sm">Completa la información a continuación para añadir un libro y sus copias a la biblioteca.</p>
+        <div className="w-full max-w-2xl 2xl:max-w-3xl bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100">
+            <div className="bg-gradient-to-r from-blue-600 to-indigo-700 px-4 sm:px-8 py-5 sm:py-6 text-white">
+                <h2 className="text-xl sm:text-3xl font-bold tracking-tight">Registrar Nuevo Libro</h2>
+                <p className="mt-1 sm:mt-2 text-blue-100 text-xs sm:text-sm">Completa la información a continuación para añadir un libro y sus copias a la biblioteca.</p>
             </div>
             
-            <form onSubmit={handleSubmit} className="p-8 space-y-6">
+            <form onSubmit={handleSubmit} className="p-4 sm:p-8 space-y-5 sm:space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-1">
                         <label className="text-sm font-semibold text-gray-700">ISBN *</label>
