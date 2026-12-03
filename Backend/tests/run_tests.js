@@ -8,6 +8,7 @@
 
 const assert = require('node:assert/strict');
 const { validarDatosUsuario } = require('../utils/validacionesUsuario');
+const { clasificarCumplimientoUsuario, construirReporteVencidos } = require('../utils/reporteVencidos');
 
 const TARIFA_MULTA_POR_DIA = 1000;
 
@@ -256,6 +257,82 @@ const casos = [
             assert.equal(ochoDigitos.datos.telefono, '30012345');
             assert.equal(sinTelefono.valido, true);
             assert.equal(sinTelefono.datos.telefono, null);
+        }
+    },
+    {
+        id: 'UT-014 (RF-14 / Reporte Vencidos)',
+        descripcion: 'Clasifica correctamente puntualidad por persona (En mora activa vs Puntual vs Se tarda con frecuencia)',
+        fn: () => {
+            const puntual = clasificarCumplimientoUsuario({
+                id_usuario: 1,
+                total_prestamos: 3,
+                devueltos_a_tiempo: 3,
+                prestamos_con_mora: 0,
+                vencidos_activos: 0,
+                total_dias_mora: 0,
+                multa_pendiente_total: 0
+            });
+            const enMora = clasificarCumplimientoUsuario({
+                id_usuario: 2,
+                total_prestamos: 2,
+                devueltos_a_tiempo: 1,
+                prestamos_con_mora: 1,
+                vencidos_activos: 1,
+                total_dias_mora: 4,
+                multa_pendiente_total: 4000
+            });
+            const frecuente = clasificarCumplimientoUsuario({
+                id_usuario: 3,
+                total_prestamos: 2,
+                devueltos_a_tiempo: 0,
+                prestamos_con_mora: 2,
+                vencidos_activos: 0,
+                total_dias_mora: 7,
+                multa_pendiente_total: 0
+            });
+            assert.equal(puntual.puntualidad_pct, 100);
+            assert.equal(puntual.nivel_riesgo, 'bajo');
+            assert.equal(enMora.clasificacion, 'En mora activa');
+            assert.equal(enMora.nivel_riesgo, 'alto');
+            assert.equal(frecuente.clasificacion, 'Se tarda con frecuencia');
+            assert.equal(frecuente.puntualidad_pct, 0);
+        }
+    },
+    {
+        id: 'UT-015 (RF-14 / Reporte Vencidos)',
+        descripcion: 'Construye reporte agrupando libros en mora por persona y totales del resumen',
+        fn: () => {
+            const reporte = construirReporteVencidos(
+                [
+                    {
+                        id_prestamo: 10,
+                        id_usuario: 2,
+                        id_libro: 1,
+                        libro_titulo: 'Clean Code',
+                        libro_isbn: '978-0132350884',
+                        estado: 'Vencido',
+                        dias_mora: 3,
+                        monto_multa: 3000,
+                        multa_estado: 'Pendiente'
+                    }
+                ],
+                [
+                    {
+                        id_usuario: 2,
+                        usuario_nombre: 'María Fernández',
+                        total_prestamos: 1,
+                        devueltos_a_tiempo: 0,
+                        prestamos_con_mora: 1,
+                        vencidos_activos: 1,
+                        total_dias_mora: 3,
+                        multa_pendiente_total: 3000
+                    }
+                ]
+            );
+            assert.equal(reporte.resumen.personasEnMoraActiva, 1);
+            assert.equal(reporte.resumen.totalMultasPendientes, 3000);
+            assert.equal(reporte.personas[0].libros_en_mora.length, 1);
+            assert.equal(reporte.personas[0].libros_en_mora[0].libro_titulo, 'Clean Code');
         }
     }
 ];

@@ -5,6 +5,7 @@ const {
     registrarDevolucion,
     obtenerPrestamosActivos,
     obtenerPrestamosVencidos,
+    obtenerReporteVencidos,
     obtenerHistorialPrestamos,
     actualizarEstadoMulta,
     obtenerMetricasDashboard
@@ -17,8 +18,9 @@ router.put('/:id/devolucion', registrarDevolucion);
 // Requerimiento 3: Préstamos activos
 router.get('/activos', obtenerPrestamosActivos);
 
-// Requerimiento 4: Préstamos vencidos y cálculo de multas
+// Requerimiento 4: Préstamos vencidos, cálculo de multas y reporte de morosidad
 router.get('/vencidos', obtenerPrestamosVencidos);
+router.get('/reporte-vencidos', obtenerReporteVencidos);
 router.put('/multas/:id', actualizarEstadoMulta);
 
 // Requerimiento 5: Historial de préstamos

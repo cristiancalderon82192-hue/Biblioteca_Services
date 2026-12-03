@@ -1,4 +1,5 @@
 const pool = require('../db');
+const { construirReporteVencidos } = require('../utils/reporteVencidos');
 
 // Tarifa fija de multa por día de retraso (en pesos / moneda local)
 const TARIFA_MULTA_POR_DIA = 1000;
@@ -237,12 +238,16 @@ const obtenerPrestamosVencidos = async (req, res) => {
                 l.id_libro,
                 l.titulo AS libro_titulo,
                 l.isbn AS libro_isbn,
+                l.editorial AS libro_editorial,
+                l.ubicacion AS libro_ubicacion,
                 l.portada AS libro_portada,
                 u.id_usuario,
                 u.documento_identidad AS usuario_documento,
                 CONCAT(u.nombre, ' ', u.apellido) AS usuario_nombre,
                 u.email AS usuario_email,
                 u.telefono AS usuario_telefono,
+                u.tipo_usuario AS usuario_tipo,
+                u.estado AS usuario_estado,
                 GREATEST(0, DATEDIFF(COALESCE(p.fecha_devolucion_real, CURDATE()), p.fecha_devolucion_esperada)) AS dias_mora,
                 COALESCE(m.monto_multa, GREATEST(0, DATEDIFF(COALESCE(p.fecha_devolucion_real, CURDATE()), p.fecha_devolucion_esperada)) * ?) AS monto_multa,
                 COALESCE(m.estado, 'Pendiente') AS multa_estado,
@@ -251,7 +256,7 @@ const obtenerPrestamosVencidos = async (req, res) => {
             JOIN libros l ON p.id_libro = l.id_libro
             JOIN usuarios u ON p.id_usuario = u.id_usuario
             LEFT JOIN multas m ON p.id_prestamo = m.id_prestamo
-            WHERE (p.estado = 'Vencido' OR (p.estado = 'Devuelto' AND m.id_multa IS NOT NULL))
+            WHERE (p.estado = 'Vencido' OR (p.estado = 'Devuelto' AND (m.id_multa IS NOT NULL OR p.fecha_devolucion_real > p.fecha_devolucion_esperada)))
             ORDER BY dias_mora DESC, p.fecha_devolucion_esperada ASC
         `;
 
@@ -264,6 +269,87 @@ const obtenerPrestamosVencidos = async (req, res) => {
     } catch (error) {
         console.error('Error al obtener préstamos vencidos:', error);
         res.status(500).json({ error: 'Error al consultar préstamos vencidos y multas.' });
+    }
+};
+
+// Reporte detallado de vencidos por persona, libro en mora e historial de puntualidad
+const obtenerReporteVencidos = async (req, res) => {
+    try {
+        await pool.query(`
+            UPDATE prestamos 
+            SET estado = 'Vencido' 
+            WHERE estado = 'Activo' AND fecha_devolucion_esperada < CURDATE()
+        `);
+
+        const [detalleVencidos] = await pool.query(`
+            SELECT 
+                p.id_prestamo,
+                p.fecha_prestamo,
+                p.fecha_devolucion_esperada,
+                p.fecha_devolucion_real,
+                p.estado,
+                l.id_libro,
+                l.titulo AS libro_titulo,
+                l.isbn AS libro_isbn,
+                l.editorial AS libro_editorial,
+                l.ubicacion AS libro_ubicacion,
+                u.id_usuario,
+                u.documento_identidad AS usuario_documento,
+                CONCAT(u.nombre, ' ', u.apellido) AS usuario_nombre,
+                u.email AS usuario_email,
+                u.telefono AS usuario_telefono,
+                u.tipo_usuario AS usuario_tipo,
+                u.estado AS usuario_estado,
+                GREATEST(0, DATEDIFF(COALESCE(p.fecha_devolucion_real, CURDATE()), p.fecha_devolucion_esperada)) AS dias_mora,
+                COALESCE(m.monto_multa, GREATEST(0, DATEDIFF(COALESCE(p.fecha_devolucion_real, CURDATE()), p.fecha_devolucion_esperada)) * ?) AS monto_multa,
+                COALESCE(m.estado, 'Pendiente') AS multa_estado,
+                m.id_multa
+            FROM prestamos p
+            JOIN libros l ON p.id_libro = l.id_libro
+            JOIN usuarios u ON p.id_usuario = u.id_usuario
+            LEFT JOIN multas m ON p.id_prestamo = m.id_prestamo
+            WHERE (p.estado = 'Vencido' OR (p.estado = 'Devuelto' AND (m.id_multa IS NOT NULL OR p.fecha_devolucion_real > p.fecha_devolucion_esperada)))
+            ORDER BY FIELD(p.estado, 'Vencido', 'Devuelto'), dias_mora DESC, p.fecha_devolucion_esperada ASC
+        `, [TARIFA_MULTA_POR_DIA]);
+
+        const [resumenUsuarios] = await pool.query(`
+            SELECT
+                u.id_usuario,
+                u.documento_identidad AS usuario_documento,
+                CONCAT(u.nombre, ' ', u.apellido) AS usuario_nombre,
+                u.email AS usuario_email,
+                u.telefono AS usuario_telefono,
+                u.tipo_usuario AS usuario_tipo,
+                u.estado AS usuario_estado,
+                COUNT(p.id_prestamo) AS total_prestamos,
+                SUM(CASE WHEN p.estado = 'Devuelto' AND p.fecha_devolucion_real <= p.fecha_devolucion_esperada THEN 1 ELSE 0 END) AS devueltos_a_tiempo,
+                SUM(CASE WHEN p.estado = 'Vencido' OR (p.estado = 'Devuelto' AND p.fecha_devolucion_real > p.fecha_devolucion_esperada) THEN 1 ELSE 0 END) AS prestamos_con_mora,
+                SUM(CASE WHEN p.estado = 'Vencido' THEN 1 ELSE 0 END) AS vencidos_activos,
+                COALESCE(SUM(
+                    CASE
+                        WHEN p.estado = 'Vencido' THEN GREATEST(0, DATEDIFF(CURDATE(), p.fecha_devolucion_esperada))
+                        WHEN p.estado = 'Devuelto' AND p.fecha_devolucion_real > p.fecha_devolucion_esperada THEN DATEDIFF(p.fecha_devolucion_real, p.fecha_devolucion_esperada)
+                        ELSE 0
+                    END
+                ), 0) AS total_dias_mora,
+                COALESCE(SUM(CASE WHEN m.estado = 'Pendiente' THEN m.monto_multa ELSE 0 END), 0) AS multa_pendiente_total
+            FROM usuarios u
+            LEFT JOIN prestamos p ON u.id_usuario = p.id_usuario
+            LEFT JOIN multas m ON p.id_prestamo = m.id_prestamo
+            GROUP BY u.id_usuario, u.documento_identidad, u.nombre, u.apellido, u.email, u.telefono, u.tipo_usuario, u.estado
+            ORDER BY vencidos_activos DESC, prestamos_con_mora DESC, total_dias_mora DESC, total_prestamos DESC
+        `);
+
+        const reporte = construirReporteVencidos(detalleVencidos, resumenUsuarios);
+
+        res.status(200).json({
+            tarifaDiaria: TARIFA_MULTA_POR_DIA,
+            fechaGeneracion: new Date().toISOString(),
+            ...reporte
+        });
+    } catch (error) {
+        console.error('Error al generar reporte de vencidos:', error);
+        res.status(500).json({ error: 'Error al generar el reporte de préstamos vencidos.' });
     }
 };
 
@@ -379,6 +465,7 @@ module.exports = {
     registrarDevolucion,
     obtenerPrestamosActivos,
     obtenerPrestamosVencidos,
+    obtenerReporteVencidos,
     obtenerHistorialPrestamos,
     actualizarEstadoMulta,
     obtenerMetricasDashboard
